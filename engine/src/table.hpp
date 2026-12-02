@@ -37,6 +37,7 @@ struct XSheet {
   std::map<int, std::string> colname;   // column -> header name
   int max_col = 0;
   bool header_changed = false, has_table = false;
+  int cols_removed = 0;  // columns taken out by a merge (the Table's column count goes down by as many)
   int last_row(const std::string &key) const;  // last live row with that key, -1 if none (the game uses the last)
   void rows_changed() { idx_ok_ = false; }      // call after marking rows deleted
   void row_inserted(int at);                     // call after inserting a live row at rows[at] (keeps the index)
@@ -46,7 +47,13 @@ struct XSheet {
   mutable bool idx_ok_ = false;
  public:
   void index_header();
+  void remove_column(int col);  // drops the column from every row and moves the ones after it left
 };
+
+// a mod's copy of a file counts as a full copy (so what it leaves out was removed by its author, as when the game
+// loads it alone) when it has at least this share of the elements every vanilla version has; a smaller file is a
+// partial one, which only adds and changes (MODDING.md "ship only what you change")
+constexpr int FULL_COPY_PERCENT = 80;
 
 struct XBook {
   std::vector<std::string> gaps;  // gaps[i] precedes sheets[i]; gaps.back() follows the last sheet

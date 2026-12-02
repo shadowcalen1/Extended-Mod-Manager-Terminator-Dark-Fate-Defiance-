@@ -11,6 +11,7 @@ using namespace tdfmm;
 static const char *USAGE =
     "tdfmm_merge (TDFD Extended Mod Manager, merge engine %s)\n"
     "  build     --game <dir> --user <dir> [--out <dir>] [--lang en] [--workshop <dir>] [--mods-json <file>] [--in-mod-folder]\n"
+    "            [--default-mode merge|append|replace]   (default replace)\n"
     "  manifest  (same options): print what a build would be made from\n"
     "  extract   --game <dir> [--lang en] [--dlc <D>] <path> <out file>   the winning vanilla copy\n"
     "  versions  --game <dir> [--lang en] [--dlc <D>] <path>              every vanilla copy, oldest first\n"
@@ -40,6 +41,7 @@ static bool parse_args(int argc, char **argv, Args &a) {
     else if (k == "--workshop") { if (!val(v)) return false; a.o.workshop = u8p(v); }
     else if (k == "--mods-json") { if (!val(v)) return false; a.o.mods_json = u8p(v); }
     else if (k == "--in-mod-folder") a.o.in_mod_folder = true;
+    else if (k == "--default-mode") { if (!val(v) || !parse_mode(v, a.o.default_mode)) return false; }
     else if (k == "--lang") { if (!val(a.o.lang)) return false; }
     else if (k == "--dlc") { if (!val(a.dlc)) return false; }
     else a.pos.push_back(k);
@@ -113,11 +115,13 @@ int main(int argc, char **argv) {
   if ((cmd == "extract" && a.pos.size() == 2) || (cmd == "versions" && a.pos.size() == 1)) {
     auto cp = g.copies(norm_path(a.pos[0]), a.dlc);
     if (cp.empty()) { fprintf(stderr, "not in the game's files: %s\n", a.pos[0].c_str()); return 1; }
-    if (cmd == "versions") {
+    if (cmd == "versions") {   // with --out <dir>, each version is also written there as <n>.<ext>, oldest first
+      int n = 0;
       for (auto &c : cp) {
         std::string t;
         g.read(c, t, err);
         printf("%-45s %9zu bytes\n", c.src->label.c_str(), t.size());
+        if (!a.o.out.empty()) write_file(a.o.out / u8p(std::to_string(n++) + "." + ext_of(a.pos[0])), t);
       }
       return 0;
     }

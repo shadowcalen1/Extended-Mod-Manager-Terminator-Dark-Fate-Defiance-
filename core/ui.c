@@ -6,7 +6,8 @@
      core writes into the composite) sets the selected mod's load type.
    - In the list: each enabled mod's ENABLED label (the row's own "enabled_image" text) says its load type instead.
      The composite and the manager have none (no drop-down, ENABLED as usual).
-   - Load types: shown from <user data>\mods\tdfmm.json, else the mod's mod.json "tdfmm" default, else Merge;
+   - Load types: shown from <user data>\mods\tdfmm.json, else the mod's mod.json "tdfmm" default, else Replace (the
+     engine's default, user 2 Dec);
      saved there only when the game keeps its own changes (BACK with nothing to restart for, or "yes" in the restart
      dialog); "no" puts them back. A change to an enabled mod makes BACK ask to restart (the merge runs at the start).
    - Addresses: found by resolve.c (patterns, RTTI), never fixed; any miss and all this stays off. */
@@ -67,10 +68,11 @@ typedef void (*sel_call_fn)(void *self, void *a, void *b, void *c);
 typedef void *(*list_item_fn)(void *list, size_t i);
 
 static const char *MODES[] = {"Merge", "Add only", "Replace"};
+#define MODE_DEFAULT 2   /* Replace: as without the manager, until the player picks Merge or Add only (user, 2 Dec) */
 
 /* ---- load types saved in <user data>\mods\tdfmm.json, the file the merge engine reads (📄5.3f):
    { "<mod folder>": { "mode": "merge" | "append" | "replace", ... }, ... }. A mod without an entry shows its author's
-   default (its mod.json "tdfmm": { "mode": ... }), else merge. Read and written through the engine's JSON code
+   default (its mod.json "tdfmm": { "mode": ... }), else Replace. Read and written through the engine's JSON code
    (types_json.cpp); a save keeps anything else in the file (e.g. per-file "files" overrides). */
 #define MAXMODS 512
 static struct { char folder[128]; int mode, open_mode, user; } g_modes[MAXMODS];
@@ -95,7 +97,7 @@ static void load_types(void) {   /* at plugin load: the player's saved picks */
   int count = 0;
   types_path(p, 1024);
   int r = tj_load(p, got_type, &count);
-  if (r == -1) logf_("drop-downs: no tdfmm.json yet: every mod shows its author's load type, else Merge");
+  if (r == -1) logf_("drop-downs: no tdfmm.json yet: every mod shows its author's load type, else Replace");
   else if (r == -2) logf_("drop-downs: tdfmm.json is not a JSON object: ignored (it will be kept as tdfmm.json.bad at the first save)");
   else logf_("drop-downs: tdfmm.json: %d saved load type%s", count, count == 1 ? "" : "s");
 }
@@ -112,8 +114,8 @@ static int mode_of(const char *f) {
   if (i < 0) {
     int a = tj_author_mode(H->game_dir, f);
     if (a >= 0) logf_("drop-downs: %s: its author's load type is %s (mod.json)", f, tj_mode_key(a));
-    i = add_mode(f, a >= 0 ? a : 0, 0);
-    if (i < 0) return 0;
+    i = add_mode(f, a >= 0 ? a : MODE_DEFAULT, 0);
+    if (i < 0) return MODE_DEFAULT;
   }
   return g_modes[i].mode;
 }

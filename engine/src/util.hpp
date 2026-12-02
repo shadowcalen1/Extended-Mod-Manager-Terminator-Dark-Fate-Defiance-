@@ -40,6 +40,10 @@ inline std::string p8(const fs::path &p) {
 #endif
 }
 
+// p relative to base, from the names alone. fs::relative canonicalizes both paths, which opens or stats every folder
+// on the way for every file: a rebuild with five mods made 250,000 such calls (2 Dec). Both must be spelled from the
+// same root, as they are here (a folder walk's entries under the folder it started from).
+fs::path rel_to(const fs::path &p, const fs::path &base);
 bool read_file(const fs::path &p, std::string &out);
 bool write_file(const fs::path &p, const std::string &data);  // creates parent folders
 
@@ -54,6 +58,11 @@ inline std::string ext_of(const std::string &path) {
   auto d = path.find_last_of('.');
   if (d == std::string::npos || (sl != std::string::npos && d < sl)) return "";
   return lower(path.substr(d + 1));
+}
+// the extensions a merge can read (scripts, tables, text); no other file can change the merged folder, so only these
+// are stamped in the manifest (Casual Overhaul alone has 20,000 files, mostly textures and sounds; 2 Dec)
+inline bool mergeable_ext(const std::string &e) {
+  return e == "swt" || e == "xml" || e == "lua" || e == "txt" || e == "json" || e == "ini" || e == "cfg" || e == "csv";
 }
 // game path key: lower case, forward slashes, no leading slash
 inline std::string norm_path(std::string s) {

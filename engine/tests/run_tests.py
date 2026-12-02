@@ -64,6 +64,14 @@ DLC = {'guns': [HDR, ['gun_a', 'A gun', '11', '100'], ['gun_b', 'B gun', '20', '
 LUA = ''.join(f'line {i}\n' for i in range(1, 21))
 CORNER = 'Root\twidget\t0, 0, 100, 100\n\t\t\t\t\tenabled\ttrue\nBackButton\tbutton\t1, 1, 2, 2\n\t\t\t\t\ttext\tingame_back\n'
 
+RMV = [('v1', 0), ('v2', 0), ('v3', 0), ('v4', 0), ('v5', 0)]
+# a force-relations-like matrix: rows and columns by the same names (Uprising Sandbox drops 'civilian' from both)
+FN = ['player', 'legion', 'civilian', 'marauders', 'founders']
+REL = {'items': [['sysname'] + FN] + [[a] + ['1' if a == b else '0' for b in FN] for a in FN]}
+def rel_without(drop, add=()):
+    names = [n for n in FN if n != drop] + list(add)
+    return book({'items': [['sysname'] + names] + [[a] + ['1' if a == b else '0' for b in names] for a in names]})
+
 def make_game(root):
     g = os.path.join(root, 'game')
     os.makedirs(os.path.join(g, 'localization', 'en'), exist_ok=True)
@@ -74,13 +82,15 @@ def make_game(root):
         z.writestr('scripts/lua/test.lua', LUA)
         z.writestr('scripts/ui/MainMenuCorner.txt', CORNER)
         z.writestr('spawns/gm.swt', swt([('g_a', 0)], [('base_start', 'base map')]))   # each mode has its own map script
+        z.writestr('spawns/rm.swt', swt(RMV, [('start', 'go')]))   # for removals: big enough that one missing element leaves a full copy
+        z.writestr('scripts/species/rel.xml', book(REL))
     with zipfile.ZipFile(os.path.join(g, 'patch_001.pak'), 'w', zipfile.ZIP_STORED) as z:
         z.writestr('scripts/species/guns.xml', book(V2))
     with zipfile.ZipFile(os.path.join(g, 'localization', 'en', 'basis_en.pak'), 'w') as z:
         z.writestr('locale/strres.xml', book({'tanks': [['sysname', 'content'], ['k1', 'one'], ['k2', 'two']]}))
     with zipfile.ZipFile(os.path.join(g, 'dlc', 'Canada', 'basis.pak'), 'w') as z:
         z.writestr('scripts/species/guns.xml', book(DLC))
-        z.writestr('spawns/gm.swt', swt([('g_c', 0)], [('dlc_start', 'dlc map')]))
+        z.writestr('spawns/gm.swt', swt([('g_c', 0)] + RMV, [('dlc_start', 'dlc map')]))
     return g
 
 def mod(g, name, files, tdfmm=None):
@@ -114,7 +124,7 @@ def in_mod_folder(exe, work, g, user):
             json.dump([{'enabled': True, 'folder': 'mgr'}] + [{'enabled': True, 'folder': x} for x in mods], open(os.path.join(user, 'mods', 'mods.json'), 'w'))
             ut = os.path.join(user, 'mods', 'tdfmm.json')
             if os.path.exists(ut): os.remove(ut)
-            r = subprocess.run([exe, 'build', '--game', g, '--user', user, '--out', m, '--workshop', os.path.join(work, 'ws'), '--in-mod-folder'], capture_output=True, text=True)
+            r = subprocess.run([exe, 'build', '--game', g, '--user', user, '--out', m, '--workshop', os.path.join(work, 'ws'), '--in-mod-folder', '--default-mode', 'merge'], capture_output=True, text=True)
             assert r.returncode == 0, r.stderr
         shutil.copytree(m, os.path.join(g, 'mods', 'mgr'), dirs_exist_ok=True)   # the manager as the game sees it
         build(['m_rng', 'm_dmg'])
@@ -134,7 +144,7 @@ def in_mod_folder(exe, work, g, user):
         build(['m_rng', 'm_dmg'])
         os.remove(guns); os.makedirs(guns); open(os.path.join(guns, 'x'), 'w').write('x')
         json.dump([{'enabled': True, 'folder': 'mgr'}, {'enabled': True, 'folder': 'm_rng'}, {'enabled': True, 'folder': 'm_dmg'}], open(os.path.join(user, 'mods', 'mods.json'), 'w'))
-        r = subprocess.run([exe, 'build', '--game', g, '--user', user, '--out', m, '--workshop', os.path.join(work, 'ws'), '--in-mod-folder'], capture_output=True, text=True)
+        r = subprocess.run([exe, 'build', '--game', g, '--user', user, '--out', m, '--workshop', os.path.join(work, 'ws'), '--in-mod-folder', '--default-mode', 'merge'], capture_output=True, text=True)
         assert r.returncode != 0, 'the build should fail'
         assert not os.path.exists(os.path.join(m, 'tdfmm_manifest.txt')), 'manifest left after a failure'
         assert open(os.path.join(m, 'tdfmm_generated.txt')).read() == '', 'generated list not emptied'
@@ -226,8 +236,17 @@ def main():
     mod(g, 's_start', {S: swt([('g_a', 0), ('g_b', 0)], [('start', 'changed by s_start')])})
     mod(g, 'gm_base', {'basis/spawns/gm.swt': swt([('g_a', 0)], [('base_start', 'base map'), ('base_story', 'base only')])})
     mod(g, 'gm_dlc', {'dlc/Canada/basis/spawns/gm.swt': swt([('g_c', 0)], [('dlc_start', 'dlc map'), ('dlc_story', 'dlc only')])})
-    mod(g, 's_drop', {S: swt([('g_a', 0)], [('start', '<Action guid="2" disabled="0"><Name>a_x</Name>\n</Action>')])})   # no g_b
-    mod(g, 's_gb', {S: swt([('g_a', 0), ('g_b', 7)], [('start', '<Action guid="2" disabled="0"><Name>a_x</Name>\n</Action>')])})
+    mod(g, 'gm_dlc_drop', {'dlc/Canada/basis/spawns/gm.swt': swt([('g_c', 0)] + RMV + [('g_drop', 1)], [])})   # removes dlc_start
+    R = 'basis/spawns/rm.swt'
+    RV2 = [x for x in RMV if x[0] != 'v2']
+    mod(g, 's_one_r', {R: swt(RMV + [('v_one', 1)], [('start', 'go'), ('one', 'x')])})
+    mod(g, 's_drop', {R: swt(RV2, [('start', 'go')])})   # a full copy without v2
+    mod(g, 's_gb', {R: swt([('v1', 0), ('v2', 7)] + RMV[2:], [('start', 'go')])})
+    mod(g, 's_part', {R: swt([('v1', 9)], [])})   # a partial script: only what it changes
+    mod(g, 'r_drop', {'basis/scripts/species/rel.xml': rel_without('civilian', add=['bandits'])})
+    mod(g, 'r_part', {'basis/scripts/species/rel.xml': book({'items': [['sysname', 'legion'], ['player', '5']]})})
+    mod(g, 's_drop_old', {S: swt([('g_a', 0)], [('start', '<Action guid="2" disabled="0"><Name>a_x</Name>\n</Action>')])})   # 2 of 3: partial
+    mod(g, 's_gb_old', {S: swt([('g_a', 0), ('g_b', 7)], [('start', '<Action guid="2" disabled="0"><Name>a_x</Name>\n</Action>')])})
     mod(g, 's_start2', {S: swt([('g_a', 0), ('g_b', 0)], [('start', 'changed by s_start2')])})
     L = 'basis/scripts/lua/test.lua'
     mod(g, 't_top', {L: LUA.replace('line 2\n', 'line 2 (t_top)\n')})
@@ -238,14 +257,16 @@ def main():
     mod(g, 'n_one', {N: CORNER.replace('BackButton', notice + 'BackButton')})
     mod(g, 'n_two', {N: CORNER.replace('BackButton', notice + 'Extra\tlabel\t5, 5, 6, 6\nBackButton')}, {'mode': 'replace'})
 
-    def run(case, mods, check, user_types=None):
+    def run(case, mods, check, user_types=None, default='merge'):
         top['mods'] = mods
         json.dump([{'enabled': True, 'folder': m} for m in mods], open(os.path.join(user, 'mods', 'mods.json'), 'w'))
         ut = os.path.join(user, 'mods', 'tdfmm.json')  # the player's load types (the MODS menu's drop-downs, 📄5.3h)
         if user_types is not None: json.dump(user_types, open(ut, 'w'))
         elif os.path.exists(ut): os.remove(ut)
         out = os.path.join(work, 'out_' + case)
-        r = subprocess.run([exe, 'build', '--game', g, '--user', user, '--out', out, '--workshop', os.path.join(work, 'ws')], capture_output=True, text=True)
+        args = [exe, 'build', '--game', g, '--user', user, '--out', out, '--workshop', os.path.join(work, 'ws')]
+        if default: args += ['--default-mode', default]   # the cases test merging; '' = the engine's own default
+        r = subprocess.run(args, capture_output=True, text=True)
         report = open(os.path.join(out, 'tdfmm_merge_report.txt'), encoding='utf-8').read() if os.path.exists(os.path.join(out, 'tdfmm_merge_report.txt')) else ''
         try:
             assert r.returncode == 0, r.stderr
@@ -270,6 +291,15 @@ def main():
     def text(out, rel):
         return open(eff(out, rel), encoding='utf-8').read()
 
+    def c_default_replace(out, rep):
+        # the default load type is Replace (user, 2 Dec): with nothing set, the top mod's file is used whole, as in the
+        # game without the manager; a mod the player set to Merge still merges
+        t = guns(out)
+        assert t['gun_b']['range'] == '250' and t['gun_b']['damage'] == '20', t   # m_rng's whole file: m_dmg's change lost
+        assert '1. m_rng "m_rng" (replace, the default)' in rep, rep
+    def c_default_user_merge(out, rep):
+        t = guns(out)
+        assert t['gun_b']['damage'] == '25' and t['gun_b']['range'] == '250', t
     def c_cells(out, rep):
         t = guns(out)
         assert t['gun_b']['damage'] == '25' and t['gun_b']['range'] == '250', t
@@ -329,6 +359,45 @@ def main():
         s = text(out, 'basis/spawns/test.swt')
         assert 'changed by s_start2' in s and 'changed by s_start\n' not in s, s
         # the result is s_start2's own file, so nothing is written
+    RS = 'basis/spawns/rm.swt'
+    def c_swt_removed(out, rep):
+        s = text(out, RS)
+        assert 'name="v2"' not in s and '<Name>one</Name>' in s and 'name="v_one"' in s, s
+        assert 'Variable:v2 removed' in rep, rep
+    def c_swt_removed_back(out, rep):   # a higher mod that changed it brings it back
+        s = text(out, RS)
+        assert 'name="v2" type="int" default="7"' in s, s
+    def c_swt_append_keeps(out, rep):   # Append only adds, so it doesn't remove
+        s = text(out, RS)
+        assert 'name="v2"' in s and '<Name>one</Name>' in s, s
+    def c_swt_removed_over_change(out, rep):
+        s = text(out, RS)
+        assert 'name="v2"' not in s, s
+        assert 'v2: s_drop removes it' in rep, rep
+    def c_swt_partial_keeps(out, rep):   # a partial script leaves the rest alone
+        s = text(out, RS)
+        assert 'name="v1" type="int" default="9"' in s and 'name="v2"' in s and 'name="v5"' in s and '<Name>start</Name>' in s, s
+        assert 'removed' not in rep, rep
+    def c_swt_small_keeps(out, rep):   # 2 of 3 elements is not a full copy: g_b stays (the old swt_bad_mode case)
+        s = text(out, 'basis/spawns/test.swt')
+        assert 'name="g_b"' in s, s
+    def c_rel_removed(out, rep):
+        b = read_book(eff(out, 'basis/scripts/species/rel.xml'))['items']
+        assert 'civilian' not in b and 'bandits' in b, b
+        assert all('civilian' not in r for r in b.values()), b   # the column too
+        assert b['player']['legion'] == '0', b
+    def c_rel_partial_kept(out, rep):   # the partial mod's change survives; the full copy above removes 'civilian'
+        b = read_book(eff(out, 'basis/scripts/species/rel.xml'))['items']
+        assert 'civilian' not in b and b['player']['legion'] == '5' and 'bandits' in b, b
+    def c_rel_partial_alone(out, rep):
+        b = read_book(eff(out, 'basis/scripts/species/rel.xml'))['items']
+        assert 'civilian' in b and b['player']['legion'] == '5' and 'civilian' in b['player'], b
+    def c_old_copy_keeps(out, rep):   # m_old is a full copy made before gun_d existed: gun_d stays
+        b = read_book(eff(out, 'basis/scripts/species/guns.xml'))['guns']
+        assert 'gun_d' in b and b['gun_c']['damage'] == '35', b
+    def c_dlc_removed(out, rep):   # the base map's versions are no history for the DLC's map
+        d = text(out, 'dlc/Canada/basis/spawns/gm.swt')
+        assert 'dlc_start' not in d and 'dlc_story' in d and 'g_drop' in d, d
     def c_text(out, rep):
         s = text(out, 'basis/scripts/lua/test.lua')
         assert 'line 2 (t_top)' in s and 'line 18 (t_bottom)' in s, s
@@ -352,6 +421,8 @@ def main():
 
     ok = all([
         run('different_cells', ['m_rng', 'm_dmg'], c_cells),
+        run('default_replace', ['m_rng', 'm_dmg'], c_default_replace, default=''),
+        run('default_user_merge', ['m_rng', 'm_dmg'], c_default_user_merge, user_types={'m_rng': {'mode': 'merge'}, 'm_dmg': {'mode': 'merge'}}, default=''),
         run('same_cell', ['m_dmg2', 'm_dmg'], c_same),
         run('old_vanilla', ['m_old'], c_old),
         run('append', ['m_append'], c_append),
@@ -366,8 +437,20 @@ def main():
         run('swt_two_triggers', ['s_one', 's_two'], c_swt),
         # a load type that isn't one ("Merge") is skipped, so the mod merges in every format: here it brings back the
         # variable a replace-mod below dropped (the script merge used to read an unknown value as replace)
-        run('swt_bad_mode', ['s_gb', 's_drop'], c_swt_bad, user_types={'s_drop': {'mode': 'replace'}, 's_gb': {'mode': 'Merge'}}),
+        run('swt_bad_mode', ['s_gb_old', 's_drop_old'], c_swt_bad, user_types={'s_drop_old': {'mode': 'replace'}, 's_gb_old': {'mode': 'Merge'}}),
         run('swt_same_trigger', ['s_start2', 's_start'], c_swt_clash),
+        # a vanilla element missing from a mod's copy was removed by its author (Uprising Sandbox's sector_shaffle)
+        run('swt_removed', ['s_one_r', 's_drop'], c_swt_removed),
+        run('swt_partial_keeps', ['s_part', 's_one_r'], c_swt_partial_keeps),
+        run('swt_small_keeps', ['s_one', 's_drop_old'], c_swt_small_keeps),
+        run('table_removed', ['r_drop'], c_rel_removed),
+        run('table_partial_kept', ['r_drop', 'r_part'], c_rel_partial_kept),
+        run('table_partial_alone', ['r_part'], c_rel_partial_alone),
+        run('table_old_copy_keeps', ['m_old'], c_old_copy_keeps),
+        run('dlc_swt_removed', ['gm_dlc', 'gm_dlc_drop'], c_dlc_removed),
+        run('swt_removed_back', ['s_gb', 's_drop'], c_swt_removed_back),
+        run('swt_append_keeps', ['s_one_r', 's_drop'], c_swt_append_keeps, user_types={'s_drop': {'mode': 'append'}}),
+        run('swt_removed_over_change', ['s_drop', 's_gb'], c_swt_removed_over_change),
         run('text_diff3', ['t_top', 't_bottom'], c_text),
         run('text_overlap', ['t_top', 't_clash'], c_text_clash),
         run('notice_dropped', ['n_one', 'n_two'], c_notice),

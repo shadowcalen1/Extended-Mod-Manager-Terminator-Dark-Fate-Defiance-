@@ -11,12 +11,22 @@
 
 namespace tdfmm {
 
+fs::path rel_to(const fs::path &p, const fs::path &base) {
+  fs::path b = base.lexically_normal();
+  if (!b.has_filename() && b.has_parent_path() && b != b.root_path()) b = b.parent_path();   // "x/" -> "x"
+  return p.lexically_normal().lexically_relative(b);
+}
+
 bool read_file(const fs::path &p, std::string &out) {
-  std::ifstream f(p, std::ios::binary);
+  // in one read of the whole size: the stream's own 4 KB reads made ~85,000 calls for one rebuild (mods ship mission
+  // scripts as 1.3 MB copies; 2 Dec)
+  std::ifstream f(p, std::ios::binary | std::ios::ate);
   if (!f) return false;
-  std::ostringstream ss;
-  ss << f.rdbuf();
-  out = ss.str();
+  std::streamoff n = f.tellg();
+  if (n < 0) return false;
+  out.resize((size_t)n);
+  f.seekg(0);
+  if (n > 0 && !f.read(&out[0], n)) return false;
   return true;
 }
 

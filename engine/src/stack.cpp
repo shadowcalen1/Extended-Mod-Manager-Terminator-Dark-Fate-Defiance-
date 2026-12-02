@@ -23,7 +23,7 @@ bool Game::add_pak(std::vector<Source> &v, const fs::path &p, bool loc, std::str
   std::string e;
   if (!pk->open(p, e)) { err = p8(p) + ": " + e; return false; }
   Source s;
-  s.label = p8(fs::relative(p, dir_));
+  s.label = p8(rel_to(p, dir_));
   for (auto &c : s.label) if (c == '\\') c = '/';
   s.pak = pk.get();
   s.loc = loc;
@@ -36,12 +36,12 @@ void Game::add_dir(std::vector<Source> &v, const fs::path &p, bool loc) {
   std::error_code ec;
   if (!fs::is_directory(p, ec)) return;
   Source s;
-  s.label = p8(fs::relative(p, dir_)) + "/";
+  s.label = p8(rel_to(p, dir_)) + "/";
   for (auto &c : s.label) if (c == '\\') c = '/';
   s.dir = p;
   s.loc = loc;
   for (auto it = fs::recursive_directory_iterator(p, ec); it != fs::recursive_directory_iterator(); it.increment(ec))
-    if (it->is_regular_file()) s.files[norm_path(p8(fs::relative(it->path(), p)))] = it->path();
+    if (it->is_regular_file()) s.files[norm_path(p8(rel_to(it->path(), p)))] = it->path();
   v.push_back(std::move(s));
 }
 
@@ -118,10 +118,10 @@ std::vector<std::string> Game::all_keys(const std::string &dlc) const {
 }
 
 // the player's tdfmm.json entry first, then the author's mod.json block; in each, a matching per-file glob first, then
-// the mod's mode. A value that isn't a load type is skipped (it used to be compared as text and read differently by
-// the table and script merges).
+// the mod's mode; else the default (Replace: user, 2 Dec). A value that isn't a load type is skipped (it used to be
+// compared as text and read differently by the table and script merges).
 Mode Mod::mode_for(const std::string &key) const {
-  Mode m = Mode::Merge;
+  Mode m = default_mode;
   for (const Json *blk : {&user, &tdfmm}) {
     if (blk->type != Json::Obj) continue;
     if (auto *f = blk->get("files"); f && f->type == Json::Obj)
@@ -129,7 +129,7 @@ Mode Mod::mode_for(const std::string &key) const {
         if (kv.second.type == Json::Str && glob_match(kv.first, key) && parse_mode(kv.second.s, m)) return m;
     if (auto *v = blk->get("mode"); v && v->type == Json::Str && parse_mode(v->s, m)) return m;
   }
-  return Mode::Merge;
+  return default_mode;
 }
 
 static void index_layer(const fs::path &root, bool loc, std::map<std::string, ModFile> &out) {
@@ -137,9 +137,17 @@ static void index_layer(const fs::path &root, bool loc, std::map<std::string, Mo
   if (!fs::is_directory(root, ec)) return;
   for (auto it = fs::recursive_directory_iterator(root, ec); it != fs::recursive_directory_iterator(); it.increment(ec))
     if (it->is_regular_file()) {
-      std::string rel = p8(fs::relative(it->path(), root));
+      std::string rel = p8(rel_to(it->path(), root));
       for (auto &ch : rel) if (ch == '\\') ch = '/';
-      out[norm_path(rel)] = {it->path(), rel, loc};
+      // size and time from the walk itself (on Windows the folder listing carries them, so no file is opened)
+      std::string st;
+      if (mergeable_ext(ext_of(rel))) {   // only these go in the manifest
+        std::error_code e1, e2;
+        auto sz = it->file_size(e1);
+        auto t = it->last_write_time(e2);
+        if (!e1 && !e2) st = std::to_string(sz) + " " + std::to_string((long long)t.time_since_epoch().count());
+      }
+      out[norm_path(rel)] = {it->path(), rel, loc, st};
     }
 }
 

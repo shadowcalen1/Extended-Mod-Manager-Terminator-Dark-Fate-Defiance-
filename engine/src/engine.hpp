@@ -22,6 +22,9 @@ struct Options {
   // its own files are kept (mod.json, marker, bin\, its icon); only the files the last build listed in
   // tdfmm_generated.txt are removed before a rebuild, and no mod.json, icon or composite marker is written
   bool in_mod_folder = false;
+  // a mod's load type when neither the player (tdfmm.json) nor its author (mod.json) set one: Replace, so the game
+  // behaves as without the manager until the player turns merging on for a mod (user, 2 Dec)
+  Mode default_mode = Mode::Replace;
 };
 
 struct FileResult {   // one merged path, by file name (a file's DLC layers fold together)

@@ -35,6 +35,22 @@ void XSheet::row_inserted(int at) {
   if (it == idx_.end() || it->second < at) idx_[k] = at;   // the last live row with the key
 }
 
+void XSheet::remove_column(int col) {
+  for (auto &r : rows) {
+    bool touched = false;
+    for (auto it = r.cells.begin(); it != r.cells.end();) {
+      if (it->col == col && it->span == 1) { it = r.cells.erase(it), touched = true; continue; }
+      if (it->col <= col && col < it->col + it->span) it->span--, touched = true;   // a merged cell across it
+      else if (it->col > col) it->col--, touched = true;
+      ++it;
+    }
+    if (touched) r.dirty = true;
+  }
+  cols_removed++;
+  header_changed = true;
+  index_header();
+}
+
 void XSheet::index_header() {
   colmap.clear(), colname.clear();
   max_col = 0;
@@ -282,6 +298,7 @@ static std::string write_sheet(const XSheet &sh, const XBook &b) {
   }
   int ecc = read_count(head, "ExpandedColumnCount");
   if (ecc >= 0 && sh.max_col > ecc) patch_count(head, "ss:ExpandedColumnCount", sh.max_col);
+  else if (ecc >= 0 && sh.cols_removed) patch_count(head, "ss:ExpandedColumnCount", std::max(sh.max_col, ecc - sh.cols_removed));
   return head + body + sh.tail;
 }
 
@@ -477,6 +494,63 @@ MergeStats merge_table(XBook &R, const XBook &M, const std::vector<const XBook *
       }
       if (row_changed) st.changed++;
       if (row_ignored) st.ignored++, ignored_keys.push_back(k);
+    }
+    // a full copy's removals: vanilla rows and columns it leaves out (Uprising Sandbox drops the `civilian` force
+    // from forces.xml and forces_relations.xml; keeping it gave 21 forces and crashed Uprising's first battle, 2 Dec).
+    // Only what every vanilla version has, so a copy made before a patch added something doesn't remove it.
+    if (mode == Mode::Merge && !hs.empty()) {
+      std::vector<std::string> stable;
+      for (int j = 1; j < (int)vcur->rows.size(); j++) {
+        const std::string &k = vcur->rows[j].key;
+        if (k.empty() || vcur->rows[j].deleted || vcur->last_row(k) != j) continue;
+        bool all = true;
+        for (auto *h : hs) if (h->last_row(k) < 0) { all = false; break; }
+        if (all) stable.push_back(k);
+      }
+      size_t have = 0;
+      for (auto &k : stable) have += mlast.count(k);
+      if (!stable.empty() && have * 100 >= stable.size() * FULL_COPY_PERCENT && have < stable.size()) {
+        for (auto &k : stable) {
+          if (mlast.count(k)) continue;
+          int ri = rs->last_row(k);
+          if (ri < 0) continue;   // a lower mod removed it already
+          int vr = vcur->last_row(k);
+          bool lower_changed = false;
+          for (auto &kv : rs->colname) {
+            auto it = vcur->colmap.find(kv.second);
+            std::string vv = it == vcur->colmap.end() ? std::string() : vcur->rows[vr].value(it->second);
+            if (rs->rows[ri].value(kv.first) != vv) { lower_changed = true; break; }
+          }
+          if (lower_changed) {
+            st.conflicts++;
+            lines.push_back("  conflict: [" + ms.name + "] '" + k + "': " + who + " removes it (higher in the list); a lower mod's change is dropped");
+          }
+          for (int j = 1; j < (int)rs->rows.size(); j++)
+            if (!rs->rows[j].deleted && rs->rows[j].key == k) rs->rows[j].deleted = true;
+          rs->rows_changed();
+          st.deleted++;
+          lines.push_back("  " + who + ": [" + ms.name + "] '" + k + "' removed (not in its copy)");
+        }
+      }
+      // columns, by the same rule (the header row is the mod's whole list of columns)
+      std::vector<std::string> scols;
+      for (auto &kv : vcur->colname) {
+        if (kv.first == 1 || kv.second.empty() || kv.second[0] == '#') continue;
+        bool all = true;
+        for (auto *h : hs) if (!h->colmap.count(kv.second)) { all = false; break; }
+        if (all) scols.push_back(kv.second);
+      }
+      size_t chave = 0;
+      for (auto &n : scols) chave += ms.colmap.count(n);
+      if (!scols.empty() && chave * 100 >= scols.size() * FULL_COPY_PERCENT && chave < scols.size()) {
+        for (auto &n : scols) {
+          if (ms.colmap.count(n)) continue;
+          auto it = rs->colmap.find(n);
+          if (it == rs->colmap.end()) continue;
+          rs->remove_column(it->second);
+          lines.push_back("  " + who + ": sheet '" + ms.name + "': column '" + n + "' removed (not in its copy)");
+        }
+      }
     }
   }
   if (!ignored_keys.empty()) {

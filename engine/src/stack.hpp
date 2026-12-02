@@ -49,6 +49,7 @@ struct ModFile {
   fs::path file;
   std::string rel;   // path inside the layer, as written (case kept), '/' separators
   bool loc = false;  // from localization\<lang>\basis_<lang>\ (else basis\ or dlc\<D>\basis\)
+  std::string stamp; // "<size> <time>" taken when the folder was walked, for the manifest; empty if it couldn't be read
 };
 
 struct Mod {
@@ -58,6 +59,7 @@ struct Mod {
   bool workshop = false;
   Json tdfmm;          // mod.json "tdfmm" block
   Json user;           // tdfmm.json override for this folder
+  Mode default_mode = Mode::Replace;   // with no player or author setting (Options::default_mode)
   std::map<std::string, ModFile> base;                       // basis\ and localization layers (loc wins on a clash)
   std::map<std::string, std::map<std::string, ModFile>> dlc;  // dlc\<D>\basis\ and dlc\<D>\localization\<lang>\basis_<lang>\, by lower-case DLC name
   Mode mode_for(const std::string &key) const;

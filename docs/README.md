@@ -27,9 +27,12 @@ The manager keeps itself at the top of the MODS list. That's needed: its merged 
 
 - **Load type**, per mod: select a mod in MODS and pick in the drop-down under ENABLE/DISABLE. Each enabled mod's row
   shows its type where it used to say ENABLED.
-  - **Merge** (default): the mod's changes are merged with everyone else's.
+  - **Replace** (default): the mod's files are used whole, exactly as without the manager.
+  - **Merge**: the mod's changes to tables, scripts and text are merged with everyone else's, so two mods that change
+    the same file can both apply.
   - **Add only**: the mod only adds new things (new units, new strings); its changes to existing ones are ignored.
-  - **Replace**: the mod's files are used whole, as without the manager.
+  Every mod starts as Replace (unless its author chose another type), so the game behaves as usual until you turn
+  merging on for a mod. If something breaks after that, the mods you changed are where to look.
 - Changing an enabled mod's type asks to restart when you press BACK: the merge runs at the game's start.
 - **Status**: select *TDFD Extended Mod Manager* in MODS. Its description shows what the last start merged, any
   conflicts, and where the full report is.

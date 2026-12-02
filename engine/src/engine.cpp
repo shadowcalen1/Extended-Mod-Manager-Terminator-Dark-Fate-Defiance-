@@ -11,7 +11,7 @@
 
 namespace tdfmm {
 
-const char *ENGINE_VERSION = "0.2.2";
+const char *ENGINE_VERSION = "0.2.3";
 const char *MERGED_FOLDER = "tdfmm_merged";
 static const char *NOTICE_FILE = "scripts/ui/mainmenucorner.txt";
 static const char *NOTICE_ID = "tdfmm_required_notice";
@@ -22,8 +22,7 @@ static Kind classify(const std::string &key, const std::string &text) {
   std::string e = ext_of(key);
   if (e == "swt") return is_swt(key, text) ? K_SWT : K_NONE;
   if (e == "xml" && is_table(text)) return K_TABLE;
-  static const std::set<std::string> text_ext = {"lua", "txt", "json", "ini", "cfg", "csv", "xml"};
-  if (text_ext.count(e) && text.find('\0') == std::string::npos) return K_TEXT;
+  if (mergeable_ext(e) && text.find('\0') == std::string::npos) return K_TEXT;   // swt took its own branch above
   return K_NONE;
 }
 
@@ -183,16 +182,18 @@ static bool manifest_for(const Options &o, const std::vector<Mod> &mods, std::st
   for (auto &md : mods) m += " " + md.folder;
   m += "\n";
   m += "tdfmm_json " + stamp(o.mods_json.parent_path() / "tdfmm.json") + "\n";
+  m += std::string("default ") + mode_name(o.default_mode) + "\n";
   for (auto &e : o.edits) m += "edit " + e.rel + " " + e.id + "\n";
   for (auto &md : mods) {
     m += "mod " + md.folder + " " + p8(md.dir) + "\n";
-    for (auto &f : md.base) m += " " + f.first + " " + stamp(f.second.file) + "\n";
+    auto st = [](const ModFile &f) { return f.stamp.empty() ? stamp(f.file) : f.stamp; };
+    for (auto &f : md.base) if (mergeable_ext(ext_of(f.first))) m += " " + f.first + " " + st(f.second) + "\n";
     for (auto &d : md.dlc)
-      for (auto &f : d.second) m += " dlc/" + d.first + "/" + f.first + " " + stamp(f.second.file) + "\n";
+      for (auto &f : d.second) if (mergeable_ext(ext_of(f.first))) m += " dlc/" + d.first + "/" + f.first + " " + st(f.second) + "\n";
   }
   std::vector<fs::path> paks;
   game_pak_files(o.game, o.lang, paks);
-  for (auto &p : paks) m += "source " + p8(fs::relative(p, o.game)) + " " + stamp(p) + "\n";
+  for (auto &p : paks) m += "source " + p8(rel_to(p, o.game)) + " " + stamp(p) + "\n";
   return true;
 }
 
@@ -200,14 +201,15 @@ bool build_manifest(const Options &o, std::string &manifest, std::string &err) {
   std::vector<Mod> mods;
   std::vector<std::string> notes;
   if (!load_mods(o.game, o.workshop, o.mods_json, o.lang, mods, notes, err)) return false;
+  for (auto &m : mods) m.default_mode = o.default_mode;
   return manifest_for(o, mods, manifest);
 }
 
 static std::string mod_mode(const Mod &m) {   // the mod's own load type, for the report (per-file globs aside)
-  Mode md = Mode::Merge;
+  Mode md = m.default_mode;
   for (const Json *b : {&m.user, &m.tdfmm})
     if (b->type == Json::Obj && parse_mode(b->str("mode"), md)) return mode_name(md);
-  return "merge";
+  return std::string(mode_name(m.default_mode)) + ", the default";
 }
 
 // a plain 256x144 icon (16:9, as the game's mods README asks): dark, with a steel-blue band and three bars
@@ -290,6 +292,7 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
   std::vector<Mod> mods;
   std::vector<std::string> notes;
   if (!load_mods(o.game, o.workshop, o.mods_json, o.lang, mods, notes, err)) return false;
+  for (auto &m : mods) m.default_mode = o.default_mode;
   std::vector<const Mod *> bottom_up;
   for (auto it = mods.rbegin(); it != mods.rend(); ++it) bottom_up.push_back(&*it);
 
@@ -330,7 +333,7 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
       }
     }
   }
-  auto rel_of = [&](const fs::path &p) { return fs::relative(p, o.out, ec).generic_u8string(); };
+  auto rel_of = [&](const fs::path &p) { return rel_to(p, o.out).generic_u8string(); };
   std::string body, skipped;
   int n_skipped = 0, unchanged = 0;
   auto top_text = [](const std::vector<Contrib> &cs, const std::string &layer, std::string &t) {
@@ -461,6 +464,9 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
       if (!any_dlc || !any_merge || (cp.empty() && cs.size() < 2)) continue;
       bool dloc = !cp.empty() && cp.back().src->loc;
       for (auto &c : cs) dloc |= c.file->loc;
+      // where the DLC has its own copy, only its versions are history: the base mode's copies are another file to the
+      // game (Uprising's global_map.swt is not the campaign's), so they can't say what a mod changed or removed
+      if (dlc_has) cp.erase(cp.begin(), cp.begin() + cpb.size());
       std::vector<std::string> hist;
       read_hist(cp, hist);
       std::string sample;
