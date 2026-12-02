@@ -11,7 +11,7 @@
 
 namespace tdfmm {
 
-const char *ENGINE_VERSION = "0.2.1";
+const char *ENGINE_VERSION = "0.2.2";
 const char *MERGED_FOLDER = "tdfmm_merged";
 static const char *NOTICE_FILE = "scripts/ui/mainmenucorner.txt";
 static const char *NOTICE_ID = "tdfmm_required_notice";
@@ -419,7 +419,11 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
     if (!err.empty()) return false;
   }
 
-  // ---- DLC modes: refold paths a DLC has its own copy of (it hides the mods' base layers), and the mods' dlc layers
+  // ---- DLC modes: the mods' dlc\<D> layers, merged within that DLC only (user, 2 Dec). As in the game: where the DLC
+  // has its own copy of a path, it hides every base layer (vanilla and mods), so only the mods' dlc layers merge onto
+  // it; where it has none, the base copy and the mods' base layers are visible in that mode too, so they take part.
+  // (Until 0.2.1 a mod's base-layer change was also re-applied onto the DLC's own copy, "apply across modes": that put
+  // the main campaign's global_map.swt triggers into Uprising's map script and broke it, first tester, 2 Dec.)
   for (auto &D : g.dlcs()) {
     std::string dl = lower(D);
     std::set<std::string> dkeys;
@@ -428,16 +432,16 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
       if (it != m.dlc.end())
         for (auto &f : it->second) dkeys.insert(f.first);
     }
-    for (auto &kv : kinds) dkeys.insert(kv.first);
     for (auto &key : dkeys) {
       auto cp = g.copies(key, D), cpb = g.copies(key);
       bool dlc_has = cp.size() > cpb.size();
-      // in DLC mode the composite's dlc layer is above everything, so the mods' base-layer changes come first
-      // (re-applied onto the DLC's copy when it has one: "apply across modes"), then their dlc layers
+      // the mods' base layers only where the DLC has no copy of its own (they are what the game shows there), then
+      // their dlc layers
       std::vector<Contrib> cs;
       bool any_merge = false, any_dlc = false;
       const ModFile *top = nullptr;
       for (auto *m : bottom_up) {
+        if (dlc_has) break;
         auto it = m->base.find(key);
         if (it == m->base.end()) continue;
         cs.push_back({m, &it->second, m->mode_for(key), ""});
@@ -454,9 +458,7 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
         any_dlc = true;
         top = &f->second;
       }
-      if (any_dlc) {
-        if (!any_merge || (cp.empty() && cs.size() < 2)) continue;
-      } else if (!(dlc_has && kinds.count(key))) continue;
+      if (!any_dlc || !any_merge || (cp.empty() && cs.size() < 2)) continue;
       bool dloc = !cp.empty() && cp.back().src->loc;
       for (auto &c : cs) dloc |= c.file->loc;
       std::vector<std::string> hist;

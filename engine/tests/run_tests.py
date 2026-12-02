@@ -73,12 +73,14 @@ def make_game(root):
         z.writestr('spawns/test.swt', swt([('g_a', 0), ('g_b', 0)], [('start', '<Action guid="2" disabled="0"><Name>a_x</Name>\n</Action>')]))
         z.writestr('scripts/lua/test.lua', LUA)
         z.writestr('scripts/ui/MainMenuCorner.txt', CORNER)
+        z.writestr('spawns/gm.swt', swt([('g_a', 0)], [('base_start', 'base map')]))   # each mode has its own map script
     with zipfile.ZipFile(os.path.join(g, 'patch_001.pak'), 'w', zipfile.ZIP_STORED) as z:
         z.writestr('scripts/species/guns.xml', book(V2))
     with zipfile.ZipFile(os.path.join(g, 'localization', 'en', 'basis_en.pak'), 'w') as z:
         z.writestr('locale/strres.xml', book({'tanks': [['sysname', 'content'], ['k1', 'one'], ['k2', 'two']]}))
     with zipfile.ZipFile(os.path.join(g, 'dlc', 'Canada', 'basis.pak'), 'w') as z:
         z.writestr('scripts/species/guns.xml', book(DLC))
+        z.writestr('spawns/gm.swt', swt([('g_c', 0)], [('dlc_start', 'dlc map')]))
     return g
 
 def mod(g, name, files, tdfmm=None):
@@ -121,7 +123,7 @@ def in_mod_folder(exe, work, g, user):
         assert os.path.exists(guns) and 'basis/scripts/species/guns.xml' in gen and all(os.path.exists(os.path.join(m, x)) for x in gen), gen
         assert open(os.path.join(m, 'mod.json')).read() == '{"name": "Manager"}'
         assert not os.path.exists(os.path.join(m, 'tdfmm_composite.txt'))
-        build(['m_dmg'])   # one mod: the base file is the game's pick now, so the old result goes (its DLC refold stays)
+        build(['m_dmg'])   # one mod: the base file is the game's pick now, so the old result goes (its DLC copy stays)
         assert not os.path.exists(guns), 'stale merged file left'
         assert not os.path.exists(os.path.join(m, 'basis/scripts/species')), 'empty directory left'
         gen = open(os.path.join(m, 'tdfmm_generated.txt')).read().split()
@@ -222,6 +224,8 @@ def main():
     mod(g, 's_one', {S: swt([('g_a', 0), ('g_b', 0), ('g_one', 1)], [('start', '<Action guid="2" disabled="0"><Name>a_x</Name>\n</Action>'), ('one', 'x')])})
     mod(g, 's_two', {S: swt([('g_a', 5), ('g_b', 0)], [('start', '<Action guid="2" disabled="0"><Name>a_x</Name>\n</Action>'), ('two', 'y')])})
     mod(g, 's_start', {S: swt([('g_a', 0), ('g_b', 0)], [('start', 'changed by s_start')])})
+    mod(g, 'gm_base', {'basis/spawns/gm.swt': swt([('g_a', 0)], [('base_start', 'base map'), ('base_story', 'base only')])})
+    mod(g, 'gm_dlc', {'dlc/Canada/basis/spawns/gm.swt': swt([('g_c', 0)], [('dlc_start', 'dlc map'), ('dlc_story', 'dlc only')])})
     mod(g, 's_drop', {S: swt([('g_a', 0)], [('start', '<Action guid="2" disabled="0"><Name>a_x</Name>\n</Action>')])})   # no g_b
     mod(g, 's_gb', {S: swt([('g_a', 0), ('g_b', 7)], [('start', '<Action guid="2" disabled="0"><Name>a_x</Name>\n</Action>')])})
     mod(g, 's_start2', {S: swt([('g_a', 0), ('g_b', 0)], [('start', 'changed by s_start2')])})
@@ -275,8 +279,8 @@ def main():
     def c_same(out, rep):
         t = guns(out)
         assert t['gun_b']['damage'] == '27', t['gun_b']  # m_dmg2 is higher (listed first)
-        assert "conflict: [guns] 'gun_b' damage" in rep, rep  # reported by the DLC refold
-        assert '2 conflicts (guns.xml): where two mods' in rep, rep
+        assert "conflict: [guns] 'gun_b' damage" in rep, rep
+        assert '1 conflict (guns.xml): where two mods' in rep, rep
     def c_old(out, rep):
         t = guns(out)
         assert t['gun_c']['damage'] == '35' and t['gun_a']['damage'] == '11' and 'gun_d' in t, t
@@ -303,10 +307,17 @@ def main():
         t = guns(out)
         assert t['gun_a']['weight'] == '7' and t['gun_b']['damage'] == '25', t
         assert "new column 'weight'" in rep
+    def c_gm_layers(out, rep):
+        # first tester, 2 Dec: a base-campaign mod's map-script triggers must not reach a DLC's own map script
+        d = text(out, 'dlc/Canada/basis/spawns/gm.swt')
+        assert 'dlc_story' in d and 'base_story' not in d and 'base_start' not in d, d
+        assert 'base_story' in text(out, 'basis/spawns/gm.swt')
     def c_dlc(out, rep):
+        # merges stay within a layer (user, 2 Dec): m_dmg's base change applies in base mode; in the DLC's mode the
+        # DLC's own table hides every base layer, as in the game, so only m_dlc's dlc change is there
         b, d = guns(out), guns(out, 'dlc/Canada/basis')
         assert b['gun_b']['damage'] == '25'
-        assert d['gun_b']['damage'] == '25' and d['gun_x']['damage'] == '100' and 'gun_y' in d, d
+        assert d['gun_b']['damage'] == '20' and d['gun_x']['damage'] == '100' and 'gun_y' in d, d
     def c_swt(out, rep):
         s = text(out, 'basis/spawns/test.swt')
         assert '<Name>one</Name>' in s and '<Name>two</Name>' in s and 'name="g_one"' in s and 'name="g_a" type="int" default="5"' in s, s
@@ -350,7 +361,8 @@ def main():
         run('replace_below_merge', ['m_dmg', 'm_replace'], c_replace),
         run('delete', ['m_delete', 'm_dmg'], c_delete),
         run('new_column', ['m_col', 'm_dmg'], c_col),
-        run('dlc_refold', ['m_dlc', 'm_dmg'], c_dlc),
+        run('dlc_within_layer', ['m_dlc', 'm_dmg'], c_dlc),
+        run('dlc_script_kept_apart', ['gm_dlc', 'gm_base'], c_gm_layers),
         run('swt_two_triggers', ['s_one', 's_two'], c_swt),
         # a load type that isn't one ("Merge") is skipped, so the mod merges in every format: here it brings back the
         # variable a replace-mod below dropped (the script merge used to read an unknown value as replace)
