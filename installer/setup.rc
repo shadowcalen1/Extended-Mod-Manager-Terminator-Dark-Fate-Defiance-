@@ -1,0 +1,3 @@
+/* setup.rc - the manifest (setup.manifest) */
+#include <windows.h>
+1 RT_MANIFEST "setup.manifest"

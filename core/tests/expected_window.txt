@@ -1,0 +1,350 @@
+name	type	region	link	tip	property	value
+		 0, -60, 1920, 1140	hcenter|vcenter			
+					tooltip_type	simple
+					enabled	true
+					scaled	scaled
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+mods_background	widget	 1, -60, 1921, 1140	hcenter|vcenter			
+					tooltip_type	simple
+					enabled	true
+					scaled	stretched
+					image_type	normal
+					indent_tb	indent_top 59 indent_bottom 59
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+					image	globalarmymanager\background.dds
+grid_decorative3	widget	 -1, -62, 1919, 1138	hcenter|vcenter			
+					tooltip_type	simple
+					enabled	true
+					scaled	scaled
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	encyclopedia\background_grid_new.dds
+grid_decorative0	widget	 1920, -60, 3840, 1140	hcenter|vcenter			
+					tooltip_type	simple
+					enabled	true
+					scaled	scaled
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	encyclopedia\background_grid_new.dds
+grid_decorative1	widget	 -1920, -60, 0, 1140	hcenter|vcenter			
+					tooltip_type	simple
+					enabled	true
+					scaled	scaled
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	encyclopedia\background_grid_new.dds
+lines_0	widget	 -960, 40, 2880, 41				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	colors\green_medium_1_15.dds
+lines_1	widget	 -960, 60, 2880, 61				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	colors\green_medium_1_15.dds
+lines_2	widget	 -960, 95, 2880, 96				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	colors\green_medium_1_15.dds
+lines_4	widget	 59, -559, 60, 1641				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	colors\green_medium_1_20.dds
+Text0_background1	widget	 80, 60, 1843, 96				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	colors\green_darker_1_20.dds
+Text1	text	 80, 60, 1843, 96				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					text	mods_manager
+					font	uav_18_o.fnt
+					single_line	true
+					color	0x809CA4AA
+back_button	text_button	 76, 56, 292, 100				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 8 indent_bottom 8
+					indent_lr	indent_left 8 indent_right 8
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	main\button_generic_n.dds
+					image_selected	main\button_generic_o.dds
+					image_pressed	main\button_generic_p.dds
+					image_disabled	main\button_generic_off.dds
+					mode	normal
+					text	gamemenu_back
+					single_line	true
+					font	orbitron_bold_20_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x80B4D9D9
+frame_2	widget	 1102, 116, 1494, 734				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 50 indent_bottom 50
+					indent_lr	indent_left 50 indent_right 50
+					is_interactable	true
+					image	encyclopedia\lines_with_corners_1.dds
+description_panel	widget	 1106, 120, 1490, 730				
+					tooltip_type	simple
+					enabled	true
+					scaled	scaled
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+lines_7	widget	 -960, 1018, 2880, 1019				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	colors\green_medium_1_20.dds
+frame_3	widget	 426, 116, 1030, 950				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 4 indent_bottom 4
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	true
+					image	encyclopedia\frame_1.dds
+list_background	widget	 430, 120, 1020, 946				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+					image	frames_new\frame_grey_black_40op.dds
+scrollbar_background	widget	 1022, 120, 1026, 946				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+					image	frames_new\frame_grey_black_40op.dds
+mods_list	list_box	 426, 120, 1026, 946				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					mouse_behaviour	normal
+					items_type	pictures
+					highlight_pic	multiplayer\list_line_over_03.dds
+					select_pic	multiplayer\list_line_pressed_03.dds
+					selector_pic	multiplayer\slider_vertical_button_n.dds
+					scroll_type	stretch
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click3
+					item_height	36
+					item_interval	1
+					font	arial10b.fnt
+					hl_font	arial10b.fnt
+					color	0xffF0FCFF
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+need_restart	text	 1074, 1253, 1611, 1298				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	right|vcenter
+					text	need_restart_game
+					font	DINPro_italic_24.fnt
+					single_line	true
+					color	0xcc9FC0C0
+button_accept	text_button	 1627, 1250, 1841, 1302				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 8 indent_bottom 8
+					indent_lr	indent_left 8 indent_right 8
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	main\button_generic_n.dds
+					image_selected	main\button_generic_o.dds
+					image_pressed	main\button_generic_p.dds
+					image_disabled	main\button_generic_off.dds
+					mode	normal
+					text	options_apply
+					single_line	true
+					font	orbitron_18_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x669CA4AA
+change_mod_status_enable	text_button	 1102, 737, 1494, 789				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 8 indent_bottom 8
+					indent_lr	indent_left 8 indent_right 8
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	main\button_generic_n.dds
+					image_selected	main\button_generic_o.dds
+					image_pressed	main\button_generic_p.dds
+					image_disabled	main\button_generic_off.dds
+					mode	normal
+					text	change_mod_text
+					single_line	true
+					font	orbitron_18_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x669CA4AA
+button_down_disabled	widget	 1032, 164, 1084, 216				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	frames_new\button_arrowdown_off.dds
+button_up_disabled	widget	 1032, 116, 1084, 168				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	frames_new\button_arrowup_off.dds
+move_up_button	button	 1032, 116, 1084, 168		mod_up_tooltip		
+					tooltip_type	global_text
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	frames_new\button_arrowup_n.dds
+					image_selected	frames_new\button_arrowup_o.dds
+					image_pressed	frames_new\button_arrowup_p.dds
+					image_disabled	frames_new\button_arrowup_off.dds
+					mode	normal
+move_down_button	button	 1032, 164, 1084, 216		mod_down_tooltip		
+					tooltip_type	global_text
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	frames_new\button_arrowdown_n.dds
+					image_selected	frames_new\button_arrowdown_o.dds
+					image_pressed	frames_new\button_arrowdown_p.dds
+					image_disabled	frames_new\button_arrowdown_off.dds
+					mode	normal
+active_mods_checkbox	button	 1032, 248, 1084, 300		enabled_filter_tooltip		
+					tooltip_type	global_text
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	dlc_carrier_manager\button_showall_n.dds
+					image_selected	dlc_carrier_manager\button_showall_o.dds
+					image_pressed	dlc_carrier_manager\button_showall_p.dds
+					mode	check
+change_mod_status_disable	text_button	 1102, 737, 1494, 789				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 8 indent_bottom 8
+					indent_lr	indent_left 8 indent_right 8
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	main\button_generic_n.dds
+					image_selected	main\button_generic_o.dds
+					image_pressed	main\button_generic_p.dds
+					image_disabled	main\button_generic_off.dds
+					mode	normal
+					text	change_mod_text_disable
+					single_line	true
+					font	orbitron_18_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x669CA4AA
+tdfmm_load_type	combobox	 1102, 797, 1494, 833				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF

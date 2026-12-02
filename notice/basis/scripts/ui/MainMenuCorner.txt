@@ -1,0 +1,476 @@
+name	type	region	link	tip	property	value
+		 0, 0, 1920, 1080	left|vcenter			
+					tooltip_type	simple
+					enabled	true
+					scaled	scaled
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+Background	widget	 0, -59, 1920, 1141	left|vcenter			
+					tooltip_type	simple
+					enabled	true
+					scaled	stretched
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+					image	mainmenu\overlay.dds
+MainMenu	widget	 0, 0, 1920, 1080				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+MainProfileButton	button	 -222, 432, -62, 478				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainmenu\main_profile_n.tga
+					image_selected	mainmenu\main_profile_o.tga
+					image_pressed	mainmenu\main_profile_p.tga
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+Logo	widget	 91, 136, 573, 280				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	mainmenu\logo.dds
+tdfmm_required_notice	widget	 91, 790, 911, 890				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+					image	tdfmm\required_notice.dds
+BackButton	text_button	 -695, 482, 1353, 542				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_back
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+ArmyPresetButton	text_button	 -695, 374, 1353, 434				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	army_preset_manager
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+StartSkirmishButton	text_button	 -695, 320, 1353, 380				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	start_skirmish
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+StartMultiplayerButton	text_button	 -695, 320, 1353, 380				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	start_multiplayer
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+MainOptionsButton	text_button	 -695, 482, 1353, 542				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_options
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+Multiplayer	text_button	 -695, 428, 1353, 488				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_multiplayer
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+CampaignLoadrButton	text_button	 -695, 428, 1353, 488				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					image_disabled	mainoptions\button_main_off.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_load
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+SkirmishButton	text_button	 -695, 374, 1353, 434				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_skirmish
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+CampaignNewButton	text_button	 -695, 374, 1353, 434				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_new_game
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+MainGameButton	text_button	 -695, 320, 1353, 380				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_singleplayer
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+CampaignContinueButton	text_button	 -695, 320, 1353, 380				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_singleplayer_continue
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+OptionalButtons	text_button	 -695, 536, 1353, 596				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_encyclopedia
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+optional_buttons_marker	widget	479,541,497,541,497,559,479,559				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	encyclopedia\icon_new_item.dds
+MainCreditsButton	text_button	 -695, 428, 1353, 488				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_credits
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+ModsManagerButton	text_button	 -695, 590, 1353, 651				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	mods_manager
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+Encyclopedia	text_button	 -695, 320, 1353, 380				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_encyclopedia
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+encyclopedia_marker	widget	479,326,497,326,497,344,479,344				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	encyclopedia\icon_new_item.dds
+Tutorials	text_button	 -695, 374, 1353, 434				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n3.dds
+					image_selected	mainoptions\button_main_o2.dds
+					image_pressed	mainoptions\button_main_p2.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	ingame_tutorial
+					single_line	true
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+BugReportButton	text_button	 -695, 1590, 1353, 1650				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					image_normal	mainoptions\button_main_n5.dds
+					image_selected	mainoptions\button_main_o5.dds
+					image_pressed	mainoptions\button_main_p5.dds
+					sound_selected	ui\over3.wav
+					sound_pressed	ui\click2.wav
+					mode	normal
+					text	send_bug_report
+					single_line	true
+					horizontal_shift	40
+					font	orbitron_bold_22_o.fnt
+					color	0xffB4D9D9
+					color_disabled	0x809CA4AA
+Widget0	widget	 -795, 106, 170, 1096				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+Widget1	widget	 495, 90, 1460, 1080				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+lines_5	widget	 153, -560, 154, 1640				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	colors\green_medium_1_20.dds
+SwitchDlcContainer_Legion	widget	 808, 322, 1020, 594				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+None_dlc	widget	 588, 322, 800, 594				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	dlc_select\dlc_select_basegame_on_n.dds
+SwitchDlcContainer_Resistance	widget	 1028, 322, 1240, 594				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+SwitchDlcContainer_Canada	widget	 1247, 322, 1459, 594				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true

@@ -1,0 +1,5 @@
+{
+    "name": "TDFD Extended Mod Manager",
+    "description": "Lets your mods work together: merges their tables, scripts and text, and runs mod plugins. It keeps itself at the top of the list. Set a mod's load type with the drop-down under ENABLE/DISABLE.",
+    "icon": "basis/mod_icon.dds"
+}

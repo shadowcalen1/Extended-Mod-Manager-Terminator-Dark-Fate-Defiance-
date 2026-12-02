@@ -1,0 +1,192 @@
+#include "stack.hpp"
+#include <algorithm>
+#include <set>
+
+namespace tdfmm {
+
+static std::vector<fs::path> list_paks(const fs::path &folder, const std::string &first) {
+  std::vector<fs::path> v;
+  std::error_code ec;
+  if (!fs::is_directory(folder, ec)) return v;
+  std::vector<std::string> names;
+  for (auto &e : fs::directory_iterator(folder, ec))
+    if (e.is_regular_file() && lower(p8(e.path().extension())) == ".pak") names.push_back(p8(e.path().filename()));
+  std::sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) { return lower(a) < lower(b); });
+  auto it = std::find_if(names.begin(), names.end(), [&](const std::string &n) { return lower(n) == first; });
+  if (it != names.end()) std::rotate(names.begin(), it, it + 1);
+  for (auto &n : names) v.push_back(folder / u8p(n));
+  return v;
+}
+
+bool Game::add_pak(std::vector<Source> &v, const fs::path &p, bool loc, std::string &err) {
+  auto pk = std::make_unique<Pak>();
+  std::string e;
+  if (!pk->open(p, e)) { err = p8(p) + ": " + e; return false; }
+  Source s;
+  s.label = p8(fs::relative(p, dir_));
+  for (auto &c : s.label) if (c == '\\') c = '/';
+  s.pak = pk.get();
+  s.loc = loc;
+  paks_.push_back(std::move(pk));
+  v.push_back(std::move(s));
+  return true;
+}
+
+void Game::add_dir(std::vector<Source> &v, const fs::path &p, bool loc) {
+  std::error_code ec;
+  if (!fs::is_directory(p, ec)) return;
+  Source s;
+  s.label = p8(fs::relative(p, dir_)) + "/";
+  for (auto &c : s.label) if (c == '\\') c = '/';
+  s.dir = p;
+  s.loc = loc;
+  for (auto it = fs::recursive_directory_iterator(p, ec); it != fs::recursive_directory_iterator(); it.increment(ec))
+    if (it->is_regular_file()) s.files[norm_path(p8(fs::relative(it->path(), p)))] = it->path();
+  v.push_back(std::move(s));
+}
+
+void Game::add_pak_folder(std::vector<Source> &v, const fs::path &folder, const std::string &first, bool loc, std::string &err) {
+  for (auto &p : list_paks(folder, first)) {
+    std::string e;
+    if (!add_pak(v, p, loc, e) && err.empty()) err = e;
+  }
+}
+
+bool Game::open(const fs::path &game_dir, const std::string &lang, std::string &err) {
+  dir_ = game_dir;
+  lang_ = lang;
+  std::error_code ec;
+  if (!fs::exists(game_dir / "basis.pak", ec)) { err = "no basis.pak in " + p8(game_dir); return false; }
+  // base mode (game.log 29 Nov): basis.pak, patch_*.pak, basis\, localization\<lang>\basis_<lang>.pak, its patches
+  add_pak_folder(base_, game_dir, "basis.pak", false, err);
+  add_dir(base_, game_dir / "basis", false);
+  add_pak_folder(base_, game_dir / "localization" / u8p(lang), "basis_" + lang + ".pak", true, err);
+  // DLC mode adds (📄2f): dlc\<D>\basis.pak, its patches, dlc\<D>\basis\, dlc\<D>\localization\<lang>\*.pak
+  for (auto &e : fs::directory_iterator(game_dir / "dlc", ec)) {
+    if (!e.is_directory()) continue;
+    std::string d = p8(e.path().filename());
+    auto &v = dlc_[d];
+    add_pak_folder(v, e.path(), "basis.pak", false, err);
+    add_dir(v, e.path() / "basis", false);
+    add_pak_folder(v, e.path() / "localization" / u8p(lang), "basis_" + lang + ".pak", true, err);
+    dlc_names_.push_back(d);
+  }
+  std::sort(dlc_names_.begin(), dlc_names_.end());
+  return err.empty();
+}
+
+std::vector<Copy> Game::copies(const std::string &key, const std::string &dlc) const {
+  std::vector<Copy> out;
+  auto scan = [&](const std::vector<Source> &v) {
+    for (auto &s : v) {
+      if (s.pak ? s.pak->entries().count(key) != 0 : s.files.count(key) != 0) out.push_back({&s, key});
+    }
+  };
+  scan(base_);
+  if (!dlc.empty()) {
+    auto it = dlc_.find(dlc);
+    if (it != dlc_.end()) scan(it->second);
+  }
+  return out;
+}
+
+bool Game::read(const Copy &c, std::string &out, std::string &err) const {
+  if (c.src->pak) return c.src->pak->read(c.src->pak->entries().at(c.key), out, err);
+  if (!read_file(c.src->files.at(c.key), out)) { err = "can't read " + p8(c.src->files.at(c.key)); return false; }
+  return true;
+}
+
+std::vector<std::string> Game::source_labels() const {
+  std::vector<std::string> v;
+  for (auto &s : base_) v.push_back(s.label);
+  for (auto &d : dlc_)
+    for (auto &s : d.second) v.push_back(s.label);
+  return v;
+}
+
+std::vector<std::string> Game::all_keys(const std::string &dlc) const {
+  std::set<std::string> k;
+  auto scan = [&](const std::vector<Source> &v) {
+    for (auto &s : v) {
+      if (s.pak) for (auto &e : s.pak->entries()) k.insert(e.first);
+      else for (auto &f : s.files) k.insert(f.first);
+    }
+  };
+  scan(base_);
+  if (!dlc.empty() && dlc_.count(dlc)) scan(dlc_.at(dlc));
+  return std::vector<std::string>(k.begin(), k.end());
+}
+
+// the player's tdfmm.json entry first, then the author's mod.json block; in each, a matching per-file glob first, then
+// the mod's mode. A value that isn't a load type is skipped (it used to be compared as text and read differently by
+// the table and script merges).
+Mode Mod::mode_for(const std::string &key) const {
+  Mode m = Mode::Merge;
+  for (const Json *blk : {&user, &tdfmm}) {
+    if (blk->type != Json::Obj) continue;
+    if (auto *f = blk->get("files"); f && f->type == Json::Obj)
+      for (auto &kv : f->o)
+        if (kv.second.type == Json::Str && glob_match(kv.first, key) && parse_mode(kv.second.s, m)) return m;
+    if (auto *v = blk->get("mode"); v && v->type == Json::Str && parse_mode(v->s, m)) return m;
+  }
+  return Mode::Merge;
+}
+
+static void index_layer(const fs::path &root, bool loc, std::map<std::string, ModFile> &out) {
+  std::error_code ec;
+  if (!fs::is_directory(root, ec)) return;
+  for (auto it = fs::recursive_directory_iterator(root, ec); it != fs::recursive_directory_iterator(); it.increment(ec))
+    if (it->is_regular_file()) {
+      std::string rel = p8(fs::relative(it->path(), root));
+      for (auto &ch : rel) if (ch == '\\') ch = '/';
+      out[norm_path(rel)] = {it->path(), rel, loc};
+    }
+}
+
+bool load_mods(const fs::path &game_dir, const fs::path &workshop_dir, const fs::path &mods_json, const std::string &lang,
+               std::vector<Mod> &out, std::vector<std::string> &notes, std::string &err) {
+  std::string text;
+  if (!read_file(mods_json, text)) { err = "can't read " + p8(mods_json); return false; }
+  Json list;
+  if (!json_parse(text, list, err)) { err = p8(mods_json) + ": " + err; return false; }
+  if (list.type != Json::Arr) { err = p8(mods_json) + ": not a list"; return false; }
+  Json user;
+  std::string ut, e2;
+  if (read_file(mods_json.parent_path() / "tdfmm.json", ut) && !json_parse(ut, user, e2)) notes.push_back("tdfmm.json: " + e2 + " (ignored)");
+  std::error_code ec;
+  for (auto &it : list.a) {
+    if (it.type != Json::Obj || !it.boolean("enabled")) continue;
+    Mod m;
+    m.folder = it.str("folder");
+    if (m.folder.empty()) continue;
+    m.dir = game_dir / "mods" / u8p(m.folder);
+    if (!fs::is_directory(m.dir, ec)) {
+      m.dir = workshop_dir / u8p(m.folder);
+      m.workshop = true;
+      if (!fs::is_directory(m.dir, ec)) { notes.push_back("mod '" + m.folder + "' is enabled but not found (skipped)"); continue; }
+    }
+    if (fs::exists(m.dir / "tdfmm_manager.txt", ec) || fs::exists(m.dir / "tdfmm_composite.txt", ec)) continue;
+    std::string mj;
+    Json j;
+    if (read_file(m.dir / "mod.json", mj)) {
+      std::string je;
+      if (json_parse(mj, j, je)) {
+        m.name = j.str("name");
+        if (auto *t = j.get("tdfmm")) m.tdfmm = *t;
+      } else notes.push_back("mod '" + m.folder + "': mod.json: " + je);
+    }
+    if (auto *u = user.get(m.folder)) m.user = *u;
+    index_layer(m.dir / "basis", false, m.base);
+    index_layer(m.dir / "localization" / u8p(lang) / u8p("basis_" + lang), true, m.base);  // mounted above basis\ (game.log)
+    for (auto &d : fs::directory_iterator(m.dir / "dlc", ec))
+      if (d.is_directory()) {  // dlc(mod), then dlc_localization(mod) above it (the game's mods\README.txt)
+        auto &layer = m.dlc[lower(p8(d.path().filename()))];
+        index_layer(d.path() / "basis", false, layer);
+        index_layer(d.path() / "localization" / u8p(lang) / u8p("basis_" + lang), true, layer);
+      }
+    out.push_back(std::move(m));
+  }
+  return true;
+}
+
+}  // namespace tdfmm

@@ -1,0 +1,38 @@
+# An allowlist: everything is ignored unless listed here, so test packs, probes, other people's mods, release
+# folders and keys in the working folder can't be committed by accident.
+/*
+!/.gitignore
+!/.gitattributes
+!/.github/
+!/LICENSE
+!/LICENSE-EXCEPTION.md
+!/README.md
+!/build_all.sh
+!/core/
+!/docs/
+!/engine/
+!/installer/
+!/loader/
+!/manager_mod/
+!/notice/
+!/steam/
+
+# build output, scratch, and anything marked for deletion, wherever it is
+build/
+gen/
+out/
+_to_delete/
+tdfmm_test_work/
+__pycache__/
+*.o
+*.obj
+*.pdb
+*.lib
+*.exp
+
+# never: keys and personal Steam settings (docs/STEAM.md)
+*.key
+*.pem
+*.sec
+*.minisign
+steam/local/

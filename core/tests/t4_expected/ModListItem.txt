@@ -1,0 +1,63 @@
+name	type	region	link	tip	property	value
+		 1, 1, 601, 79				
+					tooltip_type	simple
+					enabled	true
+					scaled	scaled
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+disabled_image	widget	 502, 4, 536, 38				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+enabled_image	text	 502, 4, 536, 38				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	right|vcenter
+					text	mod_text_enabled
+					font	uav_14_o.fnt
+					single_line	true
+					color	0xccEBBE77
+mod_name	text	 23, 5, 320, 77				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|top
+					font	DINPro_bold_18_o.fnt
+					single_line	false
+					color	0xccC8F2FA
+steam_icon	widget	 560, 3, 596, 39				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image	mainmenu\icon_steam_workshop.dds
+tdfmm_load_type_text	text	 330, 42, 536, 76				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+					align	right|vcenter
+					font	uav_14_o.fnt
+					single_line	true
+					color	0xaaC8F2FA

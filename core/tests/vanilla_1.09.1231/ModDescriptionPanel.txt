@@ -1,0 +1,63 @@
+name	type	region	link	tip	property	value
+		 1, 1, 385, 611				
+					tooltip_type	simple
+					enabled	true
+					scaled	scaled
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+description_background	widget	 1, 261, 385, 611				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+					image	frames_new\frame_grey_black_40op.dds
+image	widget	 1, 41, 385, 257	hcenter|top			
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+description	memo	 13, 276, 383, 596				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					selector_pic	multiplayer\slider_vertical_button_n.dds
+					scroll_type	stretch
+					scroll_pos	right
+					scroll_width	4
+					font	DINPro_normal_18.fnt
+					hl_font	DINPro_normal_18.fnt
+					color	0xcc9CA4AA
+					hl_color	0xcc9CA4AA
+name_background	widget	 1, 1, 385, 37				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+					image	frames_new\frame_grey_black_40op.dds
+name	text	 3, 3, 383, 35				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					font	uav_14.fnt
+					single_line	true
+					color	0x809CA4AA

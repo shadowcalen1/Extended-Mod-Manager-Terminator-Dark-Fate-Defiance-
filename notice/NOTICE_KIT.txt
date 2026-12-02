@@ -1,0 +1,2 @@
+Mod manager notice kit, built from patch_019_dlc3.pak (MainMenuCorner.txt md5 3378da8250cc5029cde55ba69b69997e).
+Copy the basis folder into your mod unchanged. The loader only runs code from mods that carry it.

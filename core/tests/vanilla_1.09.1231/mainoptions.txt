@@ -1,0 +1,353 @@
+name	type	region	link	tip	property	value
+		 552, 172, 1368, 900	hcenter|vcenter			
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+Widget1	widget	 552, 172, 1368, 900				
+					tooltip_type	simple
+					enabled	false
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+MouseSpeedSl	slider	 903, 281, 1231, 319				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					client_pic	mainoptions\slider_background.dds
+					thumb	mainoptions\slider_button_n.dds
+					thumb_click	mainoptions\slider_button_n.dds
+					direction	horizontal
+					stretch	false
+ScrollSpeedSl	slider	 903, 329, 1231, 367				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					client_pic	mainoptions\slider_background.dds
+					thumb	mainoptions\slider_button_n.dds
+					thumb_click	mainoptions\slider_button_n.dds
+					direction	horizontal
+					stretch	false
+MouseSpeed	text	 656, 286, 906, 311				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|vcenter
+					text	options_mouseSpeed
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x809FC0C0
+ScrollSpeed	text	 656, 334, 906, 359				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|vcenter
+					text	options_scrollSpeed
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x809FC0C0
+Difficulty	text	 656, 190, 906, 215				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|vcenter
+					text	options_difficulty
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x809FC0C0
+DifficultyCombo	combobox	 902, 186, 1230, 222				
+					tooltip_type	global_special
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+InvertScroll	text	 656, 382, 906, 407				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|vcenter
+					text	options_invertScroll
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x809FC0C0
+InvertRotate	text	 656, 430, 906, 455				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|vcenter
+					text	options_invertRotateY
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x809FC0C0
+InvertScrollChecker	button	 902, 378, 1128, 414				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainoptions\checker_off.dds
+					image_selected	mainoptions\checker_off_o.dds
+					image_pressed	mainoptions\checker_on.dds
+					image_pressed_sel	mainoptions\checker_on_o.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					mode	check
+InvertRotateChecker	button	 902, 426, 1128, 462				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainoptions\checker_off.dds
+					image_selected	mainoptions\checker_off_o.dds
+					image_pressed	mainoptions\checker_on.dds
+					image_pressed_sel	mainoptions\checker_on_o.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					mode	check
+TipsList	memo	 857, -806, 1028, -554				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|top
+					selector_pic	scrollbar\main_top_scroller.tga
+					up_normal	scrollbar\main_top_button_normal.tga
+					up_pressed	scrollbar\main_top_button_over.tga
+					down_normal	scrollbar\main_bottom_button_normal.tga
+					down_pressed	scrollbar\main_bottom_button_over.tga
+					font	calibri18.fnt
+					color	0xffBD610F
+					thumb_color	0xffBD610F
+KeyboardDefinition	list_box	 691, 1646, 1316, 1831				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|top
+					mouse_behaviour	normal
+					items_type	pictures
+					selector_pic	scrollbar\main_top_scroller.tga
+					scroll_type	stretch
+					up_normal	scrollbar\main_top_button_normal.tga
+					up_pressed	scrollbar\main_top_button_over.tga
+					down_normal	scrollbar\main_bottom_button_normal.tga
+					down_pressed	scrollbar\main_bottom_button_over.tga
+					item_height	30
+					font	calibri18.fnt
+					hl_font	calibri18b.fnt
+					color	0xffF6BB5E
+					hl_color	0xffFBDAA8
+					thumb_color	0xffF6BB5E
+InvertRotateX	text	 656, 478, 906, 503				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|vcenter
+					text	options_invertRotateX
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x809FC0C0
+InvertRotateXChecker	button	 902, 474, 1128, 510				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainoptions\checker_off.dds
+					image_selected	mainoptions\checker_off_o.dds
+					image_pressed	mainoptions\checker_on.dds
+					image_pressed_sel	mainoptions\checker_on_o.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					mode	check
+EnableAllyIcons	text	 656, 526, 906, 551				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|vcenter
+					text	EnableAllyIcons
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x809FC0C0
+AllyIconsCheckBox	button	 902, 522, 1128, 558				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainoptions\checker_off.dds
+					image_selected	mainoptions\checker_off_o.dds
+					image_pressed	mainoptions\checker_on.dds
+					image_pressed_sel	mainoptions\checker_on_o.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					mode	check
+EnableNeutralIcons	text	 656, 574, 906, 599				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|vcenter
+					text	EnableNeutralIcons
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x809FC0C0
+NeutralIconsCheckBox	button	 902, 570, 1128, 606				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainoptions\checker_off.dds
+					image_selected	mainoptions\checker_off_o.dds
+					image_pressed	mainoptions\checker_on.dds
+					image_pressed_sel	mainoptions\checker_on_o.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					mode	check
+Language	text	 656, 238, 906, 263				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|vcenter
+					text	options_language
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x809FC0C0
+LanguageCombo	combobox	 902, 234, 1230, 270				
+					tooltip_type	global_special
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o_language_select.fnt
+					hl_font	orbitron_bold_18_o_language_select.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+EnableFreeCamera	text	 656, 622, 906, 647				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	left|vcenter
+					text	EnableFreeCamera
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x809FC0C0
+FreeCameraCheckBox	button	 902, 618, 1128, 654				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainoptions\checker_off.dds
+					image_selected	mainoptions\checker_off_o.dds
+					image_pressed	mainoptions\checker_on.dds
+					image_pressed_sel	mainoptions\checker_on_o.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					mode	check

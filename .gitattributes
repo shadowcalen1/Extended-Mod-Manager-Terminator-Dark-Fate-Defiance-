@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.dds binary
+*.png binary
+*.dll binary
+*.exe binary
+# the game's own layout files keep their exact bytes (the tests compare them)
+core/tests/** -text
+notice/basis/** -text
