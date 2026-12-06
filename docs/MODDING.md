@@ -51,6 +51,39 @@ used whole; the default when neither you nor the player chose one). Per file, by
 "tdfmm": { "mode": "merge", "files": { "locale/strres.xml": "append", "scripts/species/**": "replace" } }
 ```
 
+### Classes, presets and removals (manager 0.3)
+
+Every file belongs to one **class** (first match wins): `factions`, `levels` (squad level-ups), `text`, `campaign`,
+`shops`, `weapons`, `icons`, `units`, `music`, `interface`, `maps`, `extras`, and `others` (file types the game
+doesn't have, such as a plugin's own data). Set a class's load type with `classes`, or start from a `preset`:
+
+```json
+"tdfmm": { "mode": "merge", "preset": "new_content_only", "classes": { "icons": "off" }, "allow_remove": false }
+```
+
+- Load types: `merge`, `append` (*Add only*), `combine` (*experimental*, campaign and maps only: see below), `add_new` (shops only: *Add new items*, puts new squads, vehicles and
+  items into existing shop lists), `replace`, `off` (the class isn't loaded; the game's copy, or the next mod's, is used).
+- Not every class takes every type. Campaign, maps, icons, music and extras: `replace` or `off` (they can't be merged).
+  Factions and interface: `merge`, `replace`, `off`. Shops: `merge`, `add_new`, `replace`, `off`. Others: always
+  `replace`. A type a class can't take falls back to the nearest one it can.
+- Presets: `mod_default`, `new_content_only` (units, weapons, levels and text *Add only*, shops *Add new items*,
+  everything else off), `replace_all` and `combine` (campaign and maps *Combine*).
+- `combine` (experimental): your mission triggers' spawned units (`a_spawnUnitGroupToZone`, between each wait, jump,
+  label and end) and maps' placed units (`.units.swp`) are mixed into the first mod below you that isn't set to
+  Combine (with none, it acts as Replace; the game's own units are never mixed in): the same spawn in both once, then
+  equal shares up to the average count. That mod's triggers, structure and names are kept; units its script names, one
+  unit per group, and a tractor with its trailer stay. A placed squad (its squad record and the soldiers sharing its
+  `squad_id`) is taken whole from one mod, never mixed. Several Combine mods above one mod all mix into it.
+- Order: `files` patterns, then `classes`, then `preset`, then `mode`. The player's choice in the menu beats yours.
+- `allow_remove` (default `true`): when `false`, rows, columns, triggers and variables missing from your copy of a
+  file are kept instead of removed (see full-copy removals above).
+- `off_in`: the game modes your mod doesn't run in, e.g. `"off_in": ["legion", "canada"]`. Modes: `base` (the main
+  campaign and skirmish; `campaign` also works), `resistance` (Uprising; `uprising` also works), `legion`, `canada`.
+  Leave it out to run everywhere. In a mode it's off in, your files count as Off. Files only your mod has still load
+  (nothing else can stand in for them).
+- Factions: the game holds at most 20 forces. If a merge would give more, the manager uses the top mod's faction
+  files whole and says so.
+
 ## Shipping code (DLL plugins)
 
 - Put DLLs in your mod's `bin\` folder. The loader loads them at the game's start (before the main menu), only after the

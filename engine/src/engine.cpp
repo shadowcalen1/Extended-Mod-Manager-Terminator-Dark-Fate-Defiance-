@@ -1,8 +1,11 @@
 #include "engine.hpp"
+#include "combine.hpp"
+#include <functional>
 #include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <set>
+#include "classes.hpp"
 #include "swt.hpp"
 #include "table.hpp"
 #include "text.hpp"
@@ -11,7 +14,9 @@
 
 namespace tdfmm {
 
-const char *ENGINE_VERSION = "0.2.3";
+// the game's limit on forces (teams), compiled into logic.dll (📄2 Limits)
+constexpr size_t MAX_FORCES = 20;
+const char *ENGINE_VERSION = "0.3.5";
 const char *MERGED_FOLDER = "tdfmm_merged";
 static const char *NOTICE_FILE = "scripts/ui/mainmenucorner.txt";
 static const char *NOTICE_ID = "tdfmm_required_notice";
@@ -45,11 +50,13 @@ struct Contrib {
   const ModFile *file = nullptr;
   Mode mode = Mode::Merge;
   std::string layer;  // layer: "" base, "dlc"
+  bool allow_remove = true;
 };
 
 // one composed result, folded from vanilla over the contributions (bottom of the list first)
 struct Folder {
   Kind kind = K_NONE;
+  const std::set<std::string> *new_content = nullptr;   // for Add new items (shop lists)
   std::vector<std::string> lines;  // report lines
   int conflicts = 0, fallbacks = 0;
   int changers = 0;                 // contributions that changed something (for the status: "strres.xml (4 mods)")
@@ -79,12 +86,49 @@ struct Folder {
     if (kind == K_SWT && !hs.empty()) rs = hs.back(), structured = true;
     if (kind == K_TEXT && !ht.empty()) rt = ht.back(), structured = true;
     bool have = structured;
+    std::vector<SDoc> comb;            // Combine (📄5.3m §5): the scripts of the mods set to it so far, bottom first
+    std::vector<std::string> comb_who;
+    comb.reserve(cs.size());
     for (auto &c : cs) {
       std::string text;
       if (!read_file(c.file->file, text)) { lines.push_back("  " + c.mod->folder + ": can't read " + p8(c.file->file) + " (skipped)"); continue; }
       if (notice) text = drop_notice(text);
       std::string who = c.mod->folder + (c.layer.empty() ? "" : " (" + c.layer + ")");
       Mode mode = have ? c.mode : Mode::Replace;
+      if (kind != K_TABLE && mode == Mode::AddNew) mode = Mode::Append;   // lists only exist in tables
+      if (c.mode == Mode::Combine && kind != K_SWT) mode = Mode::Replace;  // only a script's spawned units combine
+      if (c.mode == Mode::Combine && kind == K_SWT) {
+        SDoc md;
+        std::string pe;
+        if (!md.parse(text, pe)) {
+          raw = text, structured = false, fallbacks++, changers++, comb.clear(), comb_who.clear();
+          lines.push_back("  " + who + ": doesn't parse (" + pe + "): used as a whole file");
+          have = true;
+          continue;
+        }
+        changers++;
+        if (comb.empty()) {   // combined into the result so far, if a mod below gave it (user, 5 Dec: never the game's own)
+          size_t me = &c - &cs[0];
+          if (me > 0 && have && structured) comb.push_back(rs), comb_who.push_back(cs[me - 1].mod->folder + (cs[me - 1].layer.empty() ? "" : " (" + cs[me - 1].layer + ")"));
+          else {
+            rs = std::move(md), have = true, structured = true;
+            comb.push_back(rs), comb_who.push_back(who);
+            lines.push_back("  " + who + " (combine): no mod below to combine into: the whole file");
+            continue;
+          }
+        }
+        comb.push_back(std::move(md)), comb_who.push_back(who);
+        have = true, structured = true;
+        std::vector<const SDoc *> dp;
+        for (auto &d : comb) dp.push_back(&d);
+        CombineStats cst;
+        rs = combine_swt(dp, comb_who, lines, cst);
+        lines.push_back("  " + who + " (combine): combined into " + comb_who[0] + ": " + std::to_string(cst.triggers) + " triggers; " +
+                        std::to_string(cst.added) + " units added, " + std::to_string(cst.dropped) + " of " + comb_who[0] + "'s left out, " +
+                        std::to_string(cst.duplicates) + " duplicates kept once" + (cst.skipped ? ", " + std::to_string(cst.skipped) + " triggers with another structure kept as " + comb_who[0] + " has them" : ""));
+        continue;
+      }
+      if (c.mode != Mode::Combine) comb.clear(), comb_who.clear();   // a mod above that doesn't combine ends the set
       std::string e;
       if (!structured && have && kind != K_TEXT) {  // after a fallback: try to read the raw result again
         if (kind == K_TABLE) structured = rb.parse(raw, e);
@@ -131,11 +175,13 @@ struct Folder {
       if (kind == K_TABLE) {
         XBook mb;
         if (!mb.parse(text, e)) { rb = XBook(), raw = text, structured = false, fallbacks++, changers++; lines.push_back("  " + who + ": doesn't parse (" + e + "): used as a whole file"); continue; }
-        st = merge_table(rb, mb, hbp, mode, who, lines);
+        MergeOpts mo;
+        mo.allow_remove = c.allow_remove, mo.new_content = new_content;
+        st = merge_table(rb, mb, hbp, mode, who, lines, mo);
       } else {
         SDoc md;
         if (!md.parse(text, e)) { raw = text, structured = false, fallbacks++, changers++; lines.push_back("  " + who + ": doesn't parse (" + e + "): used as a whole file"); continue; }
-        st = merge_swt(rs, md, hsp, mode, who, lines);
+        st = merge_swt(rs, md, hsp, mode, who, lines, c.allow_remove);
       }
       conflicts += st.conflicts;
       if (st.changed || st.added || st.deleted) changers++;
@@ -182,7 +228,7 @@ static bool manifest_for(const Options &o, const std::vector<Mod> &mods, std::st
   for (auto &md : mods) m += " " + md.folder;
   m += "\n";
   m += "tdfmm_json " + stamp(o.mods_json.parent_path() / "tdfmm.json") + "\n";
-  m += std::string("default ") + mode_name(o.default_mode) + "\n";
+  m += std::string("default ") + mode_name(o.default_mode) + (o.class_rules ? "" : " no-class-rules") + "\n";
   for (auto &e : o.edits) m += "edit " + e.rel + " " + e.id + "\n";
   for (auto &md : mods) {
     m += "mod " + md.folder + " " + p8(md.dir) + "\n";
@@ -201,7 +247,7 @@ bool build_manifest(const Options &o, std::string &manifest, std::string &err) {
   std::vector<Mod> mods;
   std::vector<std::string> notes;
   if (!load_mods(o.game, o.workshop, o.mods_json, o.lang, mods, notes, err)) return false;
-  for (auto &m : mods) m.default_mode = o.default_mode;
+  for (auto &m : mods) m.default_mode = o.default_mode, m.class_rules = o.class_rules;
   return manifest_for(o, mods, manifest);
 }
 
@@ -292,7 +338,7 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
   std::vector<Mod> mods;
   std::vector<std::string> notes;
   if (!load_mods(o.game, o.workshop, o.mods_json, o.lang, mods, notes, err)) return false;
-  for (auto &m : mods) m.default_mode = o.default_mode;
+  for (auto &m : mods) m.default_mode = o.default_mode, m.class_rules = o.class_rules;
   std::vector<const Mod *> bottom_up;
   for (auto it = mods.rbegin(); it != mods.rend(); ++it) bottom_up.push_back(&*it);
 
@@ -349,11 +395,79 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
       else notes.push_back(c.src->label + ":" + c.key + ": " + e);
     }
   };
+  // ---- the factions check (3 Dec): the game takes at most 20 forces, and a relations table only if it is square with
+  // the rows in the same order as the columns (📄2 Limits); a table it rejects leaves every unit without a team and the
+  // game crashes. A merged result that breaks this isn't written (the game loads the top mod's copy, as without the
+  // manager), and neither is its partner file in the same folder, so the forces and their relations stay one mod's.
+  std::set<std::string> faction_failed;                   // folders (relative to the output) where a check failed
+  std::vector<std::pair<fs::path, std::string>> faction_written;
+  auto faction_file = [](const std::string &key) {
+    return key == "scripts/species/forces.xml" || key == "scripts/species/forces_relations.xml" ||
+           key == "scripts/species/forces_network.xml" || key == "scripts/species/forces_relations_network.xml";
+  };
+  auto faction_check = [](const std::string &key, const std::string &text, std::string &why) {
+    XBook b;
+    std::string e;
+    if (!b.parse(text, e) || b.sheets.empty()) return true;   // not a table: the merge said so already
+    const XSheet &sh = b.sheets[0];
+    std::vector<std::string> rows, cols;
+    for (size_t j = 1; j < sh.rows.size(); j++)
+      if (!sh.rows[j].deleted && !sh.rows[j].key.empty() && sh.rows[j].key[0] != '#') rows.push_back(sh.rows[j].key);
+    if (rows.size() > MAX_FORCES) { why = std::to_string(rows.size()) + " forces (the game allows " + std::to_string(MAX_FORCES) + ")"; return false; }
+    if (key.find("relations") != std::string::npos) {
+      for (auto &kv : sh.colname)
+        if (kv.first > 1 && !kv.second.empty() && kv.second[0] != '#') cols.push_back(kv.second);
+      if (cols != rows) {
+        size_t i = 0;
+        while (i < rows.size() && i < cols.size() && rows[i] == cols[i]) i++;
+        why = "the relations table isn't square with its rows in the same order as its columns (" + std::to_string(rows.size()) + " rows, " +
+              std::to_string(cols.size()) + " columns; first difference at " + std::to_string(i + 1) + ": row '" + (i < rows.size() ? rows[i] : "") +
+              "', column '" + (i < cols.size() ? cols[i] : "") + "')";
+        return false;
+      }
+    }
+    return true;
+  };
+  // the game wants row i and column i to be the same force. The table merge puts a new row after the row before it in
+  // its mod, but a new column at the end, so two mods' new forces can come out in different orders: rows follow the
+  // columns here (rows only move; their text is kept)
+  auto faction_order = [](std::string &text) {
+    XBook b;
+    std::string e;
+    if (!b.parse(text, e) || b.sheets.empty()) return;
+    XSheet &sh = b.sheets[0];
+    std::map<std::string, int> colpos;
+    for (auto &kv : sh.colname) if (kv.first > 1 && !kv.second.empty()) colpos.emplace(kv.second, kv.first);
+    std::vector<size_t> at;
+    std::vector<XRow> keyed;
+    for (size_t j = 1; j < sh.rows.size(); j++)
+      if (!sh.rows[j].deleted && colpos.count(sh.rows[j].key) && sh.rows[j].orig_index == 0) at.push_back(j), keyed.push_back(sh.rows[j]);
+    std::vector<XRow> sorted = keyed;
+    std::stable_sort(sorted.begin(), sorted.end(), [&](const XRow &a, const XRow &b2) { return colpos[a.key] < colpos[b2.key]; });
+    bool moved = false;
+    for (size_t i = 0; i < at.size(); i++) if (sorted[i].key != keyed[i].key) moved = true;
+    if (!moved) return;
+    for (size_t i = 0; i < at.size(); i++) sh.rows[at[i]] = sorted[i];
+    sh.rows_changed();
+    text = b.write();
+  };
+  std::map<std::string, std::string> base_written;   // the composite's base-layer files, by key (Run in)
   // `game_pick`: what the game loads for this path without the composite; an identical result isn't written
   auto emit = [&](const std::string &key, const fs::path &dest, const std::string &label, Folder &f, const std::vector<std::string> &hist,
                   const std::vector<Contrib> &cs, const std::string &vanilla_from, const std::string &game_pick) {
     std::string out;
     if (!f.run(key, hist, cs, out)) return;
+    std::string why;
+    if (faction_file(key) && key.find("relations") != std::string::npos) faction_order(out);
+    if (faction_file(key) && !faction_check(key, out, why)) {
+      faction_failed.insert(rel_of(dest.parent_path()));
+      res.fallbacks++;
+      res.warnings.push_back("factions: " + why + " in " + label + "; the top mod's faction files are used whole");
+      body += key + " -> " + label + ": not written: factions check: " + why + ". The game loads the top mod's copy, as without the manager.\n";
+      for (auto &l : f.lines) body += l + "\n";
+      body += "\n";
+      return;
+    }
     auto note_file = [&](bool written) {   // the per-file summary for the status (by name: DLC layers fold together)
       std::string name = p8(dest.filename());   // as the mod spells it (the key is lower case)
       for (auto &fr : res.files)
@@ -371,6 +485,8 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
     }
     if (!write_file(dest, out)) { err = "can't write " + p8(dest); return; }
     generated.push_back(rel_of(dest));
+    if (label.compare(0, 4, "dlc/") != 0) base_written[key] = out;   // what every mode sees here unless its layer differs
+    if (faction_file(key)) faction_written.push_back({dest, key});
     note_file(true);
     res.composed++, res.conflicts += f.conflicts, res.fallbacks += f.fallbacks;
     body += key + " -> " + label + "\n";
@@ -379,27 +495,69 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
     body += "\n";
   };
 
+  // ---- new content, for Add new items (📄5.3m §4): rows of the mods' tables (outside the shops) that the game's own
+  // copy of that table doesn't have, from mods whose class for that table isn't Off. Only when a mod uses Add new items.
+  std::set<std::string> new_content;
+  {
+    bool any_addnew = false;
+    for (auto &m : mods) {
+      for (auto &f : m.base) if (!any_addnew && ext_of(f.first) == "xml" && m.mode_for(f.first) == Mode::AddNew) any_addnew = true;
+      for (auto &d : m.dlc)
+        for (auto &f : d.second) if (!any_addnew && ext_of(f.first) == "xml" && m.mode_for(f.first) == Mode::AddNew) any_addnew = true;
+    }
+    auto collect = [&](const Mod &m, const std::string &key, const ModFile &mf, const std::vector<Copy> &cp) {
+      if (key.rfind("scripts/species/", 0) != 0 || ext_of(key) != "xml") return;
+      if (std::string(class_of(key).id) == "shops") return;
+      Mode md = m.mode_for(key);
+      if (md == Mode::Off) return;
+      std::string t, e, vt;
+      XBook mb, vb;
+      if (!read_file(mf.file, t) || !mb.parse(t, e)) return;
+      bool have_v = !cp.empty() && g.read(cp.back(), vt, e) && vb.parse(vt, e);
+      for (auto &sh : mb.sheets) {
+        const XSheet *vs = have_v ? vb.sheet(sh.name) : nullptr;
+        for (size_t j = 1; j < sh.rows.size(); j++) {
+          const std::string &k = sh.rows[j].key;
+          if (k.empty() || k[0] == '#') continue;
+          if (!vs || vs->last_row(k) < 0) new_content.insert(lower(k));   // shop lists match names in any case
+        }
+      }
+    };
+    if (any_addnew)
+      for (auto &m : mods) {
+        for (auto &f : m.base) collect(m, f.first, f.second, g.copies(f.first));
+        for (auto &d : m.dlc) {
+          std::string D;
+          for (auto &x : g.dlcs()) if (lower(x) == d.first) D = x;
+          if (D.empty()) continue;
+          for (auto &f : d.second) collect(m, f.first, f.second, g.copies(f.first, D));
+        }
+      }
+  }
+
   // ---- base mode: every path a mod has in basis\ or localization\<lang>\basis_<lang>\ (📄5.3f)
   std::set<std::string> keys;
   for (auto &m : mods)
     for (auto &f : m.base) keys.insert(f.first);
   std::map<std::string, Kind> kinds;
   for (auto &key : keys) {
-    std::vector<Contrib> cs;
+    std::vector<Contrib> all, cs;   // every mod's copy; those that take part (Off ones don't)
     bool loc = false, any_merge = false;
     const ModFile *top = nullptr;
     for (auto *m : bottom_up) {
       auto it = m->base.find(key);
       if (it == m->base.end()) continue;
-      Contrib c{m, &it->second, m->mode_for(key), ""};
+      Contrib c{m, &it->second, m->mode_in(key, ""), "", m->allow_remove()};   // Off where it doesn't run in base mode
       if (c.mode != Mode::Replace) any_merge = true;
       loc |= it->second.loc;
       top = &it->second;
-      cs.push_back(c);
+      all.push_back(c);
+      if (c.mode != Mode::Off) cs.push_back(c);
     }
     auto cp = g.copies(key);
     bool notice = key == NOTICE_FILE;
-    if (!notice && !(any_merge && (!cp.empty() || cs.size() >= 2))) continue;
+    if (!notice && !(any_merge && (!cp.empty() || all.size() >= 2))) continue;
+    if (cs.empty() && cp.empty()) continue;   // only Off mods have it and the game doesn't: new content, loads as it is
     std::vector<std::string> hist;
     read_hist(cp, hist);
     std::string sample;
@@ -407,7 +565,9 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
     else read_file(top->file, sample);
     Kind k = classify(key, sample);
     if (k == K_NONE) {
-      if (cs.size() >= 2) { n_skipped++; skipped += "  " + key + " (" + std::to_string(cs.size()) + " mods; the top one's copy is used)\n"; }
+      int combining = 0;   // placed units of mods set to Combine: combined below, not "the top one's copy"
+      for (auto &c : all) combining += c.mode == Mode::Combine;
+      if (all.size() >= 2 && !(ends_with(key, ".units.swp") && combining >= 1)) { n_skipped++; skipped += "  " + key + " (" + std::to_string(all.size()) + " mods; the top one's copy is used)\n"; }
       continue;
     }
     kinds[key] = k;
@@ -415,9 +575,9 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
     fs::path dest = loc ? o.out / "localization" / u8p(o.lang) / u8p("basis_" + o.lang) / u8p(top->rel) : o.out / "basis" / u8p(top->rel);
     std::string label = loc ? "localization/" + o.lang + "/basis_" + o.lang + "/" + top->rel : "basis/" + top->rel;
     Folder f;
-    f.kind = k;
+    f.kind = k, f.new_content = &new_content;
     std::string pick;
-    top_text(cs, "", pick);  // base mode: the top mod's copy wins
+    top_text(all, "", pick);  // base mode: the top mod's copy wins
     emit(key, dest, label, f, hist, cs, cp.empty() ? "" : cp.back().src->label, pick);
     if (!err.empty()) return false;
   }
@@ -427,28 +587,35 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
   // it; where it has none, the base copy and the mods' base layers are visible in that mode too, so they take part.
   // (Until 0.2.1 a mod's base-layer change was also re-applied onto the DLC's own copy, "apply across modes": that put
   // the main campaign's global_map.swt triggers into Uprising's map script and broke it, first tester, 2 Dec.)
+  // Run in (📄5.3m §3): a mod that runs in base mode but not in this DLC, or the other way round, makes the mode's
+  // view of its base-layer paths differ from the base layer's: those paths are composed for the DLC too (where the DLC
+  // has no copy of its own; where it has, base layers don't show there anyway) and written into its layer, which the
+  // game mounts above every mod's base layer.
   for (auto &D : g.dlcs()) {
     std::string dl = lower(D);
-    std::set<std::string> dkeys;
+    std::set<std::string> dkeys, run_diff;
     for (auto &m : mods) {
       auto it = m.dlc.find(dl);
       if (it != m.dlc.end())
         for (auto &f : it->second) dkeys.insert(f.first);
+      if (m.runs_in("") != m.runs_in(D))
+        for (auto &f : m.base) if (mergeable_ext(ext_of(f.first))) run_diff.insert(f.first), dkeys.insert(f.first);
     }
     for (auto &key : dkeys) {
       auto cp = g.copies(key, D), cpb = g.copies(key);
       bool dlc_has = cp.size() > cpb.size();
+      bool differs = run_diff.count(key) && !dlc_has;   // composed here only because of Run in
       // the mods' base layers only where the DLC has no copy of its own (they are what the game shows there), then
       // their dlc layers
-      std::vector<Contrib> cs;
+      std::vector<Contrib> all, cs;
       bool any_merge = false, any_dlc = false;
       const ModFile *top = nullptr;
       for (auto *m : bottom_up) {
         if (dlc_has) break;
         auto it = m->base.find(key);
         if (it == m->base.end()) continue;
-        cs.push_back({m, &it->second, m->mode_for(key), ""});
-        any_merge |= cs.back().mode != Mode::Replace;
+        all.push_back({m, &it->second, m->mode_in(key, D), "", m->allow_remove()});
+        any_merge |= all.back().mode != Mode::Replace;
         top = &it->second;
       }
       for (auto *m : bottom_up) {
@@ -456,14 +623,16 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
         if (it == m->dlc.end()) continue;
         auto f = it->second.find(key);
         if (f == it->second.end()) continue;
-        cs.push_back({m, &f->second, m->mode_for(key), "dlc/" + D});
-        any_merge |= cs.back().mode != Mode::Replace;
+        all.push_back({m, &f->second, m->mode_in(key, D), "dlc/" + D, m->allow_remove()});
+        any_merge |= all.back().mode != Mode::Replace;
         any_dlc = true;
         top = &f->second;
       }
-      if (!any_dlc || !any_merge || (cp.empty() && cs.size() < 2)) continue;
+      for (auto &c : all) if (c.mode != Mode::Off) cs.push_back(c);
+      if (!differs && (!any_dlc || !any_merge || (cp.empty() && all.size() < 2))) continue;
+      if (cs.empty() && cp.empty()) continue;
       bool dloc = !cp.empty() && cp.back().src->loc;
-      for (auto &c : cs) dloc |= c.file->loc;
+      for (auto &c : all) dloc |= c.file->loc;
       // where the DLC has its own copy, only its versions are history: the base mode's copies are another file to the
       // game (Uprising's global_map.swt is not the campaign's), so they can't say what a mod changed or removed
       if (dlc_has) cp.erase(cp.begin(), cp.begin() + cpb.size());
@@ -477,15 +646,387 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
       std::string dsub = dloc ? "localization/" + o.lang + "/basis_" + o.lang : "basis";
       fs::path dest = o.out / "dlc" / u8p(D) / u8p(dsub) / u8p(top->rel);
       Folder f;
-      f.kind = k;
-      std::string pick;  // DLC mode: the top mod's dlc layer, else the DLC's own copy, else the top mod's base copy
-      if (!top_text(cs, "dlc/" + D, pick)) {
+      f.kind = k, f.new_content = &new_content;
+      std::string pick;  // DLC mode: the top mod's dlc layer, else the DLC's own copy, else the composite's base-layer
+      if (!top_text(all, "dlc/" + D, pick)) {   // file, else the top mod's base copy
         if (dlc_has && !hist.empty()) pick = hist.back();
-        else top_text(cs, "", pick);
+        else if (base_written.count(key)) pick = base_written[key];
+        else if (!top_text(all, "", pick) && !hist.empty()) pick = hist.back();
       }
       emit(key, dest, "dlc/" + D + "/" + dsub + "/" + top->rel, f, hist, cs, cp.empty() ? "" : cp.back().src->label, pick);
       if (!err.empty()) return false;
     }
+  }
+
+  // ---- Combine (📄5.3m §5): a map's placed units (<map>.units.swp) of the mods set to Combine at the top of the list
+  // for that file, combined into the first mod below them that isn't (a mod above that isn't decides alone; Off ones
+  // step aside; with no mod below, the lowest Combine mod is the base)
+  {
+    auto combine_map = [&](const std::string &key, const std::string &view, std::vector<std::pair<const Mod *, const ModFile *>> top_first,
+                           const fs::path &dest, const std::string &label, const std::function<const ModFile *(const Mod *, const std::string &)> &script_of) {
+      std::vector<std::pair<const Mod *, const ModFile *>> set;   // the Combine mods from the top, then the one they combine into
+      for (auto &c : top_first) {
+        Mode md = c.first->mode_in(key, view);
+        if (md == Mode::Off) continue;
+        if (md != Mode::Combine) { if (!set.empty()) set.push_back(c); break; }
+        set.push_back(c);
+      }
+      if (set.size() < 2) return;
+      std::vector<std::string> files, who;
+      for (auto it = set.rbegin(); it != set.rend(); ++it) {
+        std::string d;
+        if (!read_file(it->second->file, d)) { notes.push_back(key + ": can't read " + it->first->folder + "'s copy (not combined)"); return; }
+        files.push_back(std::move(d)), who.push_back(it->first->folder);
+      }
+      std::string script, out;
+      std::string skey = key.substr(0, key.size() - 10) + ".swt";
+      if (const ModFile *sf = script_of(set.back().first, skey)) read_file(sf->file, script);   // the base's map script
+      std::vector<std::string> l;
+      CombineStats cst;
+      if (!combine_units(files, who, script, out, l, cst)) { for (auto &x : l) body += key + " -> " + label + ":" + x.substr(1) + "\n"; return; }
+      if (!write_file(dest, out)) { err = "can't write " + p8(dest); return; }
+      generated.push_back(rel_of(dest));
+      res.composed++;
+      body += key + " -> " + label + "\n";
+      for (auto &x : l) body += x + "\n";
+      body += "\n";
+    };
+    for (auto &key : [&] { std::set<std::string> k; for (auto &m : mods) for (auto &f : m.base) if (ends_with(f.first, ".units.swp")) k.insert(f.first); return k; }()) {
+      std::vector<std::pair<const Mod *, const ModFile *>> tf;
+      for (auto &m : mods) { auto it = m.base.find(key); if (it != m.base.end()) tf.push_back({&m, &it->second}); }
+      fs::path dest = o.out / "basis" / u8p(tf[0].second->rel);
+      combine_map(key, "", tf, dest, rel_of(dest), [](const Mod *m, const std::string &sk) -> const ModFile * {
+        auto it = m->base.find(sk);
+        return it == m->base.end() ? nullptr : &it->second;
+      });
+      if (!err.empty()) return false;
+    }
+    for (auto &D : g.dlcs()) {
+      std::string dl = lower(D);
+      std::set<std::string> dk;
+      for (auto &m : mods) { auto it = m.dlc.find(dl); if (it != m.dlc.end()) for (auto &f : it->second) if (ends_with(f.first, ".units.swp")) dk.insert(f.first); }
+      for (auto &key : dk) {
+        std::vector<std::pair<const Mod *, const ModFile *>> tf;
+        for (auto &m : mods) {
+          auto it = m.dlc.find(dl);
+          if (it == m.dlc.end()) continue;
+          auto f = it->second.find(key);
+          if (f != it->second.end()) tf.push_back({&m, &f->second});
+        }
+        fs::path dest = o.out / "dlc" / u8p(D) / "basis" / u8p(tf[0].second->rel);
+        combine_map(key, D, tf, dest, rel_of(dest), [dl](const Mod *m, const std::string &sk) -> const ModFile * {
+          auto it = m->dlc.find(dl);
+          if (it == m->dlc.end()) return nullptr;
+          auto f = it->second.find(sk);
+          return f == it->second.end() ? nullptr : &f->second;
+        });
+        if (!err.empty()) return false;
+      }
+    }
+  }
+
+  // ---- files that aren't merged (textures, models, sounds, …) of a class set to Off or to Add only: the game reads
+  // them straight from the mod's folder, so the composite (mounted above the mods) carries what the game would show
+  // without that mod: the next mod's copy, else the game's own. A file the game doesn't have is new content and loads
+  // as it is (📄5.3m §2). Read in the game's order: a mode's own layers first.
+  {
+    int hidden = 0;
+    uintmax_t hidden_bytes = 0;
+    auto hides = [](Mode m) { return m == Mode::Off || adds_only(m); };
+    struct Cand { const Mod *mod; const ModFile *file; const Copy *copy; };
+    std::set<std::string> base_hidden;   // keys the base layer carries a copy of (a DLC view may need its own, Run in)
+    // `view`: the mode ("" base); `force`: the composite's base layer has a file here that this view must not see, so
+    // the view's own winner is written even if it isn't hidden
+    auto hide = [&](const std::string &key, const std::vector<Cand> &cands, const fs::path &dest, const std::string &label,
+                    const std::string &view, bool force) {
+      if (cands.empty() || !cands[0].mod) return;
+      bool top_hidden = hides(cands[0].mod->mode_in(key, view));
+      if (!top_hidden && !force) return;   // the game shows a file in use
+      const Cand *w = nullptr;
+      for (auto &c : cands)
+        if (!c.mod || !hides(c.mod->mode_in(key, view))) { w = &c; break; }
+      if (!w) return;   // only hidden mods have it: new content
+      if (!top_hidden && w != &cands[0]) return;
+      std::string data, e;
+      bool ok = w->mod ? read_file(w->file->file, data) : g.read(*w->copy, data, e);
+      if (!ok) { notes.push_back(key + ": can't read the copy to show instead (" + e + ")"); return; }
+      if (!write_file(dest, data)) { err = "can't write " + p8(dest); return; }
+      generated.push_back(rel_of(dest));
+      hidden++, hidden_bytes += data.size();
+      if (view.empty()) base_hidden.insert(key);
+      if (hidden <= 40) {
+        if (top_hidden)
+          body += key + " -> " + label + ": " + cands[0].mod->folder + "'s copy hidden (" +
+                  (cands[0].mod->runs_in(view) ? std::string(mode_name(cands[0].mod->mode_for(key))) : "doesn't run in this mode") +
+                  "); shown instead: " + (w->mod ? w->mod->folder + "'s copy" : w->copy->src->label) + "\n";
+        else body += key + " -> " + label + ": " + w->mod->folder + "'s copy (it runs in this mode; the base layer hides it)\n";
+      }
+    };
+    std::set<std::string> bkeys;
+    for (auto &m : mods) for (auto &f : m.base) if (!mergeable_ext(ext_of(f.first))) bkeys.insert(f.first);
+    for (auto &key : bkeys) {
+      std::vector<Cand> cands;
+      std::vector<Copy> cp = g.copies(key);
+      const ModFile *topf = nullptr;
+      for (auto &m : mods) {   // top first
+        auto it = m.base.find(key);
+        if (it == m.base.end()) continue;
+        if (!topf) topf = &it->second;
+        cands.push_back({&m, &it->second, nullptr});
+      }
+      if (!cp.empty()) cands.push_back({nullptr, nullptr, &cp.back()});
+      fs::path dest = topf->loc ? o.out / "localization" / u8p(o.lang) / u8p("basis_" + o.lang) / u8p(topf->rel) : o.out / "basis" / u8p(topf->rel);
+      hide(key, cands, dest, rel_of(dest), "", false);
+      if (!err.empty()) return false;
+    }
+    for (auto &D : g.dlcs()) {
+      std::string dl = lower(D);
+      std::set<std::string> dk;
+      for (auto &m : mods) {
+        auto it = m.dlc.find(dl);
+        if (it != m.dlc.end()) for (auto &f : it->second) if (!mergeable_ext(ext_of(f.first))) dk.insert(f.first);
+        if (m.runs_in("") != m.runs_in(D))   // Run in: this mode's view of the mod's base files differs
+          for (auto &f : m.base) if (!mergeable_ext(ext_of(f.first))) dk.insert(f.first);
+      }
+      for (auto &key : dk) {
+        std::vector<Cand> cands;
+        auto cp = g.copies(key, D), cpb = g.copies(key);
+        const ModFile *topf = nullptr;
+        for (auto &m : mods) {
+          auto it = m.dlc.find(dl);
+          if (it == m.dlc.end()) continue;
+          auto f = it->second.find(key);
+          if (f == it->second.end()) continue;
+          if (!topf) topf = &f->second;
+          cands.push_back({&m, &f->second, nullptr});
+        }
+        if (cp.size() > cpb.size()) cands.push_back({nullptr, nullptr, &cp.back()});   // the DLC's own copy
+        else {
+          for (auto &m : mods) {
+            auto it = m.base.find(key);
+            if (it != m.base.end()) cands.push_back({&m, &it->second, nullptr});
+          }
+          if (!cpb.empty()) cands.push_back({nullptr, nullptr, &cpb.back()});
+        }
+        if (!topf)   // only in base layers (Run in): the base copies decide the file's place
+          for (auto &m : mods) { auto it = m.base.find(key); if (it != m.base.end()) { topf = &it->second; break; } }
+        if (!topf) continue;
+        bool force = cp.size() <= cpb.size() && base_hidden.count(key);   // the base layer's copy shows here too
+        fs::path dest = o.out / "dlc" / u8p(D) / u8p(topf->loc ? "localization/" + o.lang + "/basis_" + o.lang : "basis") / u8p(topf->rel);
+        hide(key, cands, dest, rel_of(dest), D, force);
+        if (!err.empty()) return false;
+      }
+    }
+    if (hidden > 40) body += "... and " + std::to_string(hidden - 40) + " more\n";
+    if (hidden) body += "Files not merged that are hidden (Off or Add only): " + std::to_string(hidden) + " (" + std::to_string(hidden_bytes / 1048576) + " MB)\n\n";
+    res.hidden = hidden;
+  }
+
+  // the factions check's partner files: where one of the folder's faction files failed, the others aren't kept either
+  for (auto &fw : faction_written) {
+    if (!faction_failed.count(rel_of(fw.first.parent_path()))) continue;
+    std::error_code ec;
+    fs::remove(fw.first, ec);
+    generated.erase(std::remove(generated.begin(), generated.end(), rel_of(fw.first)), generated.end());
+    res.composed--;
+    body += fw.second + " -> " + rel_of(fw.first) + ": removed again: another faction file in its folder failed the factions check.\n\n";
+  }
+
+  // ---- the reference check (📄5.3m §2): with classes switched off or added only, a squad can name a slot, a slot a
+  // default item, a shop a unit that isn't there. Per mode, on what the game will load (the composite's file, else the
+  // top mod's, else the game's). Reported, not blocked: the mods themselves ship a few of these (3 Dec).
+  {
+    std::map<std::string, std::string> gen_lc;   // lower-case relative path -> as written
+    for (auto &r : generated) gen_lc[lower(r)] = r;
+    auto eff = [&](const std::string &key, const std::string &D, std::string &text) {
+      auto from_out = [&](const std::string &prefix) {
+        for (const std::string &sub : {std::string("basis/"), "localization/" + o.lang + "/basis_" + o.lang + "/"}) {
+          auto it = gen_lc.find(lower(prefix + sub + key));
+          if (it != gen_lc.end() && read_file(o.out / u8p(it->second), text)) return true;
+        }
+        return false;
+      };
+      auto top_mod = [&](bool dlc_layer) {
+        for (auto &m : mods) {   // top first
+          const std::map<std::string, ModFile> *layer = &m.base;
+          if (dlc_layer) { auto it = m.dlc.find(lower(D)); if (it == m.dlc.end()) continue; layer = &it->second; }
+          auto f = layer->find(key);
+          if (f != layer->end() && m.mode_for(key) != Mode::Off) return read_file(f->second.file, text);
+        }
+        return false;
+      };
+      std::string e;
+      if (!D.empty()) {
+        if (from_out("dlc/" + D + "/") || top_mod(true)) return true;
+        auto cp = g.copies(key, D), cpb = g.copies(key);
+        if (cp.size() > cpb.size()) return g.read(cp.back(), text, e);
+      }
+      if (from_out("") || top_mod(false)) return true;
+      auto cp = g.copies(key);
+      return !cp.empty() && g.read(cp.back(), text, e);
+    };
+    using Rows = std::map<std::string, std::map<std::string, std::string>>;
+    auto table = [&](const std::string &key, const std::string &D, Rows &rows) {
+      std::string t, e;
+      XBook b;
+      if (!eff(key, D, t) || !b.parse(t, e) || b.sheets.empty()) return false;
+      for (auto &sh : b.sheets)
+        for (size_t j = 1; j < sh.rows.size(); j++) {
+          const std::string &k = sh.rows[j].key;
+          if (k.empty() || k[0] == '#' || sh.rows[j].deleted) continue;
+          auto &r = rows[k];
+          for (auto &kv : sh.colname) r[kv.second] = sh.rows[j].value(kv.first);
+        }
+      return true;
+    };
+    auto words = [](const std::string &v) {
+      std::vector<std::string> out;
+      std::string cur;
+      for (char c : v + ",") {
+        if (c == ',' || c == ' ' || c == '\t' || c == '\n' || c == '\r') { if (!cur.empty()) out.push_back(trim(cur.substr(0, cur.find(':')))), cur.clear(); }
+        else cur += c;
+      }
+      return out;
+    };
+    const std::string SP = "scripts/species/";
+    std::vector<std::string> views = {""};
+    for (auto &D : g.dlcs()) views.push_back(D);
+    std::string refs;
+    for (auto &D : views) {
+      bool touched = false;   // only modes the mods reach
+      for (auto &m : mods) if (D.empty() ? !m.base.empty() : m.dlc.count(lower(D))) touched = true;
+      if (!touched) continue;
+      Rows squads, slots, items, shops;
+      if (!table(SP + "squads.xml", D, squads) || !table(SP + "weapon_slots.xml", D, slots) || !table(SP + "inventory_items.xml", D, items)) continue;
+      int miss_slot = 0, miss_item = 0, misfit = 0, miss_shop = 0;
+      std::vector<std::string> ex;
+      for (auto &sq : squads)
+        for (const char *col : {"weapon_slots_standard", "weapon_slots_special"})
+          for (auto &sl : words(sq.second[col])) {
+            auto s = slots.find(sl);
+            if (s == slots.end()) { if (miss_slot++ < 3) ex.push_back("squad " + sq.first + ": slot " + sl + " missing"); continue; }
+            std::string di = trim(s->second["squad_default_item"]);
+            if (di.empty()) continue;
+            auto it = items.find(di);
+            if (it == items.end()) { if (miss_item++ < 3) ex.push_back("slot " + sl + ": default item " + di + " missing"); continue; }
+            auto types = words(it->second["slot_type"]);
+            if (std::find(types.begin(), types.end(), trim(s->second["slot_type"])) == types.end()) misfit++;
+          }
+      if (table(SP + "shop_presets.xml", D, shops)) {
+        std::map<std::string, Rows> kinds;
+        kinds["squads"] = squads, kinds["inventory_items"] = items;
+        for (const char *t : {"tanks", "cars", "helicopters"}) table(SP + t + ".xml", D, kinds[t]);
+        // a list entry can be "a;b;c" (a pick from these), "car@preset" (with a loadout) and any case (vanilla has all three)
+        std::map<std::string, std::set<std::string>> have;
+        for (auto &kv : kinds) for (auto &r : kv.second) have[kv.first].insert(lower(r.first));
+        for (auto &sh : shops)
+          for (auto &kv : kinds)
+            for (auto &w : words(sh.second[kv.first]))
+              for (size_t a = 0; a <= w.size();) {
+                size_t b = w.find(';', a);
+                std::string n = w.substr(a, b == std::string::npos ? std::string::npos : b - a);
+                a = b == std::string::npos ? w.size() + 1 : b + 1;
+                n = trim(n.substr(0, n.find('@')));
+                if (n.empty() || kv.second.empty() || have[kv.first].count(lower(n))) continue;
+                { if (miss_shop++ < 3) ex.push_back("shop " + sh.first + ": " + kv.first + " " + n + " missing"); }
+              }
+      }
+      refs += "  " + (D.empty() ? std::string("main game") : D) + ": " + std::to_string(miss_slot) + " missing slots, " + std::to_string(miss_item) +
+              " missing default items, " + std::to_string(miss_shop) + " shop entries for missing content; " + std::to_string(misfit) +
+              " default items that don't list their slot's type (the mods ship some; the game seems to accept them)\n";
+      for (auto &x : ex) refs += "    " + x + "\n";
+      res.missing_refs += miss_slot + miss_item + miss_shop;
+
+      // links between the vehicle and weapon tables (📄6a 6 Dec: a Replace mod's table from before a game patch drops
+      // the patch's rows that other tables name). A name counts as missing when the table the game loads lacks it but
+      // some copy of that table, the game's or an enabled mod's, has it: so words in a cell that aren't names never count.
+      struct Link { const char *target; std::vector<std::pair<const char *, std::vector<const char *>>> from; };
+      static const std::vector<Link> LINKS = {
+        {"modules", {{"cars", {"modules"}}, {"tanks", {"modules"}}, {"helicopters", {"modules"}}, {"airplanes", {"modules"}},
+                     {"car_armor_upgrades", {"modules"}}, {"car_engine_upgrades", {"modules"}}, {"car_gun_upgrades", {"modules"}},
+                     {"tank_armor_upgrades", {"modules"}}, {"tank_gun_upgrades", {"modules"}}}},
+        {"joints", {{"gun_mounts", {"joints"}}}},
+        {"guns", {{"gun_mounts", {"gun"}}}},
+        {"gun_mounts", {{"cars", {"gun_mounts"}}, {"tanks", {"gun_mounts"}}, {"helicopters", {"gun_mounts"}}, {"airplanes", {"gun_mounts"}},
+                        {"car_gun_upgrades", {"gun_mounts"}}, {"tank_gun_upgrades", {"gun_mounts"}}, {"heli_gun_upgrades", {"gun_mounts"}},
+                        {"squads", {"gun_mounts_standard", "gun_mounts_special"}}, {"squad_upgrades", {"gun_mounts_standard", "gun_mounts_special"}},
+                        {"inventory_items", {"squad_gunmount"}}}},
+        {"ammunition", {{"guns", {"ammunition", "ammunition_upgraded"}}, {"cars", {"ammunition"}}, {"tanks", {"ammunition"}},
+                        {"helicopters", {"ammunition"}}, {"airplanes", {"ammunition"}}, {"car_gun_upgrades", {"ammunition"}},
+                        {"tank_gun_upgrades", {"ammunition"}}, {"heli_gun_upgrades", {"ammunition"}}, {"squads", {"ammunition"}},
+                        {"squad_upgrades", {"ammunition"}}}},
+        {"armor_types", {{"modules", {"left_armor_layers", "right_armor_layers", "top_armor_layers", "bottom_armor_layers",
+                                      "forward_armor_layers", "backward_armor_layers"}}}},
+      };
+      std::map<std::string, Rows> loaded;   // this view's tables, as the game loads them
+      auto get = [&](const std::string &name) -> Rows * {
+        auto it = loaded.find(name);
+        if (it == loaded.end()) { Rows r; if (!table(SP + name + ".xml", D, r)) r.clear(); it = loaded.emplace(name, std::move(r)).first; }
+        return it->second.empty() ? nullptr : &it->second;
+      };
+      auto known = [&](const std::string &name) {   // every row name any copy of the table has: the game's, the enabled mods'
+        std::set<std::string> k;
+        auto add = [&](const std::string &text) {
+          XBook b;
+          std::string e;
+          if (!b.parse(text, e)) return;
+          for (auto &sh : b.sheets)
+            for (size_t j = 1; j < sh.rows.size(); j++) if (!sh.rows[j].key.empty()) k.insert(sh.rows[j].key);
+        };
+        std::string key = SP + name + ".xml", t, e;
+        for (auto &c : g.copies(key)) if (g.read(c, t, e)) add(t);
+        if (!D.empty()) for (auto &c : g.copies(key, D)) if (g.read(c, t, e)) add(t);
+        for (auto &m : mods) {
+          if (m.mode_for(key) == Mode::Off) continue;
+          auto f = m.base.find(key);
+          if (f != m.base.end() && read_file(f->second.file, t)) add(t);
+          if (!D.empty()) {
+            auto dl = m.dlc.find(lower(D));
+            if (dl != m.dlc.end()) { auto f2 = dl->second.find(key); if (f2 != dl->second.end() && read_file(f2->second.file, t)) add(t); }
+          }
+        }
+        return k;
+      };
+      std::string link_line;
+      std::vector<std::string> link_ex;
+      int miss_link = 0;
+      for (auto &L : LINKS) {
+        Rows *tg = get(L.target);
+        if (!tg) continue;
+        std::set<std::string> kn;
+        bool kn_done = false;
+        std::set<std::string> missing;
+        for (auto &fr : L.from) {
+          Rows *src = get(fr.first);
+          if (!src) continue;
+          for (auto &row : *src)
+            for (auto &cv : row.second) {
+              bool want = false;
+              for (const char *col : fr.second) if (trim(cv.first) == col) want = true;
+              if (!want) continue;
+              const std::string &v = cv.second;
+              for (size_t a = 0; a < v.size();) {
+                if (!(isalnum((unsigned char)v[a]) || v[a] == '_')) { a++; continue; }
+                size_t b = a;
+                while (b < v.size() && (isalnum((unsigned char)v[b]) || v[b] == '_')) b++;
+                std::string w = v.substr(a, b - a);
+                a = b;
+                if (tg->count(w)) continue;
+                if (!kn_done) kn = known(L.target), kn_done = true;
+                if (!kn.count(w) || missing.count(w)) continue;
+                missing.insert(w);
+                if (missing.size() <= 3) link_ex.push_back(std::string(fr.first) + " " + row.first + ": " + L.target + " " + w + " missing");
+              }
+            }
+        }
+        if (!missing.empty()) link_line += (link_line.empty() ? "" : ", ") + std::to_string(missing.size()) + " " + L.target;
+        miss_link += (int)missing.size();
+      }
+      refs += "    links between vehicle and weapon tables: " + (link_line.empty() ? std::string("none missing") : link_line + " named but missing") + "\n";
+      for (auto &x : link_ex) refs += "      " + x + "\n";
+      res.missing_refs += miss_link;
+    }
+    if (!refs.empty()) body += "Reference check (what the game will load):\n" + refs + "\n";
   }
 
   // ---- the core's edits (base mode: what the game loads from basis\ for this path)
@@ -597,7 +1138,9 @@ std::string build_status(const BuildResult &r, const std::string &report_path) {
   if (r.conflicts)
     s += " " + count_of(r.conflicts, "conflict", "conflicts") + " (" + conflict_summary(r, 3) +
          "): where two mods change the same value, the one higher in the list wins.";
-  if (r.fallbacks) s += " " + count_of(r.fallbacks, "file", "files") + " couldn't be read and " + (r.fallbacks == 1 ? "was" : "were") + " used whole.";
+  int fw = (int)r.warnings.size();
+  if (r.fallbacks > fw) s += " " + count_of(r.fallbacks - fw, "file", "files") + " couldn't be read and " + (r.fallbacks - fw == 1 ? "was" : "were") + " used whole.";
+  if (fw) s += " Factions: the merged faction tables would be more than the game can load (it allows 20 factions), so the top mod's faction files are used whole (see the report).";
   return s + " Report: " + report_path + ".";
 }
 

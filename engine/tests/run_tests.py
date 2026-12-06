@@ -72,6 +72,12 @@ def rel_without(drop, add=()):
     names = [n for n in FN if n != drop] + list(add)
     return book({'items': [['sysname'] + names] + [[a] + ['1' if a == b else '0' for b in names] for a in names]})
 
+F18 = ['f%d' % i for i in range(1, 19)]   # 18 forces: two mods adding two each go past the game's 20
+def forces_book(names):
+    return book({'items': [['sysname', 'color']] + [[n, '1'] for n in names]})
+def relations_book(names):
+    return book({'items': [['sysname'] + names] + [[a] + ['1' if a == b else '0' for b in names] for a in names]})
+
 def make_game(root):
     g = os.path.join(root, 'game')
     os.makedirs(os.path.join(g, 'localization', 'en'), exist_ok=True)
@@ -84,6 +90,18 @@ def make_game(root):
         z.writestr('spawns/gm.swt', swt([('g_a', 0)], [('base_start', 'base map')]))   # each mode has its own map script
         z.writestr('spawns/rm.swt', swt(RMV, [('start', 'go')]))   # for removals: big enough that one missing element leaves a full copy
         z.writestr('scripts/species/rel.xml', book(REL))
+        z.writestr('scripts/species/forces.xml', forces_book(F18))
+        z.writestr('scripts/species/forces_relations.xml', relations_book(F18))
+        # for the classes (0.3): a squad table, a shop, an icon and a model
+        z.writestr('scripts/species/squads.xml', book({'tanks': [['sysname', 'cost'], ['sq_a', '10'], ['sq_b', '20'], ['sq_c', '30']]}))
+        z.writestr('scripts/species/shop_presets.xml', book({'shops': [['sysname', 'squads', 'tanks'], ['sector_1', 'sq_a:3,sq_b', 'tank_a']]}))
+        z.writestr('scripts/species/weapon_slots.xml', book({'s': [['sysname', 'slot_type', 'squad_default_item'], ['slot_rifle', 'rifles', 'item_rifle']]}))
+        z.writestr('scripts/species/inventory_items.xml', book({'s': [['sysname', 'slot_type'], ['item_rifle', 'rifles']]}))
+        # for the links check (0.3.5): a car naming two modules
+        z.writestr('scripts/species/modules.xml', book({'voices': [['sysname', 'hp'], ['mod_hull', '10'], ['mod_turret', '20']]}))
+        z.writestr('scripts/species/cars.xml', book({'cars': [['sysname', 'modules', 'cost'], ['car_a', 'mod_hull,mod_turret', '5']]}))
+        z.writestr('textures/ui/pictures/icon_a.dds', 'VANILLA-ICON')
+        z.writestr('models/vehicles/tank_a.model', 'VANILLA-MODEL')
     with zipfile.ZipFile(os.path.join(g, 'patch_001.pak'), 'w', zipfile.ZIP_STORED) as z:
         z.writestr('scripts/species/guns.xml', book(V2))
     with zipfile.ZipFile(os.path.join(g, 'localization', 'en', 'basis_en.pak'), 'w') as z:
@@ -93,13 +111,47 @@ def make_game(root):
         z.writestr('spawns/gm.swt', swt([('g_c', 0)] + RMV, [('dlc_start', 'dlc map')]))
     return g
 
+
+# Combine (📄5.3m §5): scripts whose triggers spawn units
+def cb_act(g, name, params): return '<Action guid="%d" disabled="0"><Name>%s</Name>\n%s</Action>\n' % (g, name, ''.join('<Param>%s</Param>\n' % p for p in params))
+def cb_spawn(g, unit, group, species, zone): return cb_act(g, 'a_spawnUnitGroupToZone', [unit, group, 'tank', species, '', zone, 'player'])
+def cb_trig(g, name, acts): return '<Trigger any="0" active="1" cutsceneActive="0" guid="%d"><Name>%s</Name>\n<ExecNumber>1</ExecNumber>\n%s</Trigger>\n' % (g, name, ''.join(acts))
+def cb_script(trigs): return '<Root>\n' + ''.join(trigs) + '</Root>\n'
+
+def cu_rec(props):   # a placed unit: u32 1, "CWP", 1, u32 count, then key\0 type value
+    import struct as _s
+    b = _s.pack('<I', 1) + b'CWP' + bytes([1]) + _s.pack('<I', len(props))
+    for k, t, v in props:
+        b += k.encode() + b'\0' + bytes([t])
+        if t == 2: b += v.encode() + b'\0'
+        elif t == 0: b += _s.pack('<I', v)
+        elif t == 5: b += _s.pack('<3f', *v)
+        elif t == 7: b += _s.pack('<4f', *v)
+    return b
+def cu_unit(typ, name, x, y, entity=None, tractor=0, trailer=0, squad=None):
+    p = [('script_id', 2, 'scripts/species/tanks.txt#' + typ), ('position', 5, (x, y, 0.0)), ('orientation', 7, (0.0, 0.0, 0.0, 1.0)),
+         ('team', 2, 'legion'), ('name', 2, name)]
+    if entity is not None: p.append(('entity_id', 0, entity))
+    if squad is not None: p.append(('squad_id', 0, squad))
+    if tractor: p.append(('tractor_link_id', 0, tractor))
+    if trailer: p.append(('trailer_link_id', 0, trailer))
+    return cu_rec(p)
+def cu_file(units):
+    import struct as _s
+    return _s.pack('<II', 2, len(units)) + b''.join(units)
+def cu_names(data):
+    import struct as _s, re as _re
+    n = _s.unpack_from('<I', data, 4)[0]
+    return n, _re.findall(rb'name\x00\x02([^\x00]*)\x00', data)
+
 def mod(g, name, files, tdfmm=None):
     d = os.path.join(g, 'mods', name)
     shutil.rmtree(d, ignore_errors=True)
     for rel, text in files.items():
         p = os.path.join(d, rel)
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        open(p, 'w', encoding='utf-8', newline='').write(text)
+        if isinstance(text, bytes): open(p, 'wb').write(text)   # binary files (placed units)
+        else: open(p, 'w', encoding='utf-8', newline='').write(text)
     mj = {'name': name}
     if tdfmm: mj['tdfmm'] = tdfmm
     json.dump(mj, open(os.path.join(d, 'mod.json'), 'w'))
@@ -237,6 +289,47 @@ def main():
     mod(g, 'gm_base', {'basis/spawns/gm.swt': swt([('g_a', 0)], [('base_start', 'base map'), ('base_story', 'base only')])})
     mod(g, 'gm_dlc', {'dlc/Canada/basis/spawns/gm.swt': swt([('g_c', 0)], [('dlc_start', 'dlc map'), ('dlc_story', 'dlc only')])})
     mod(g, 'gm_dlc_drop', {'dlc/Canada/basis/spawns/gm.swt': swt([('g_c', 0)] + RMV + [('g_drop', 1)], [])})   # removes dlc_start
+    # a full overhaul for the classes: a changed squad, a new one, a shop list with a new and an existing squad added,
+    # a changed and a new icon, a changed model
+    mod(g, 'c_full', {'basis/scripts/species/squads.xml': book({'tanks': [['sysname', 'cost'], ['sq_a', '99'], ['sq_b', '20'], ['sq_c', '30'], ['sq_new', '5']]}),
+                      'basis/scripts/species/shop_presets.xml': book({'shops': [['sysname', 'squads', 'tanks'], ['sector_1', 'sq_a:3,sq_b,sq_new:2,sq_c', 'tank_a']]}),
+                      'basis/textures/ui/pictures/icon_a.dds': 'MOD-ICON', 'basis/textures/ui/pictures/icon_new.dds': 'NEW-ICON',
+                      'basis/models/vehicles/tank_a.model': 'MOD-MODEL'})
+    # the shop list forms vanilla uses: a pick from alternatives (a;b), a loadout (car@preset), another case
+    mod(g, 'c_alts', {'basis/scripts/species/squads.xml': book({'tanks': [['sysname', 'cost'], ['sq_a', '10'], ['sq_b', '20'], ['sq_c', '30'], ['sq_alt', '5'], ['sq_car', '6']]}),
+                      'basis/scripts/species/shop_presets.xml': book({'shops': [['sysname', 'squads', 'tanks'], ['sector_1', 'sq_a:3,sq_b,sq_b;sq_alt:2,SQ_A,sq_car@pre', 'tank_a']]})})
+    # Combine, squads: a squad record and its soldiers share a squad_id; both mods fill slots 7 and 8 differently
+    def cu_squad(prefix, sid, typ, x): return [cu_unit(typ, prefix, x, 0, squad=sid), cu_unit(typ + '_m', prefix + '_1', x + 1, 0, squad=sid), cu_unit(typ + '_m', prefix + '_2', x + 2, 0, squad=sid)]
+    mod(g, 'cq_b', {'basis/spawns/q.units.swp': cu_file(cu_squad('b7', 7, 'Fnd_inf', 0) + cu_squad('b8', 8, 'Fnd_rng', 50)),
+                    'basis/spawns/q.swt': cb_script([cb_trig(1, 't', [cb_act(2, 'a_waitTime', ['5'])])])})
+    mod(g, 'cq_a', {'basis/spawns/q.units.swp': cu_file(cu_squad('a7', 7, 'Founders_inf', 0) + cu_squad('a8', 8, 'Founders_rng', 50))})
+    # Combine, placed units: cu_a's script names 'boss'
+    mod(g, 'cu_b', {'basis/spawns/m.units.swp': cu_file([cu_unit('T1', 'boss', 0, 0, 1), cu_unit('T1', 'b2', 100, 0), cu_unit('T2', 'b3', 200, 0, 5, trailer=6),
+                                                        cu_unit('T3', 'b4', 205, 0, 6, tractor=5)]),
+                    'basis/spawns/m.swt': cb_script([cb_trig(1, 't', [cb_act(2, 'a_gotoIfObjectAlive', ['boss', 'x'])])])})
+    mod(g, 'cu_a', {'basis/spawns/m.units.swp': cu_file([cu_unit('T1', 'a1', 100, 0), cu_unit('T4', 'a2', 300, 0), cu_unit('T5', 'a3', 1, 1),
+                                                        cu_unit('T6', 'a4', 400, 0, 1)])})
+    # Combine: cb_a (top) and cb_b share 'wave1'; a wait splits it in two stretches; cb_a names a1 elsewhere
+    W = cb_act(90, 'a_waitTime', ['10'])
+    mod(g, 'cb_a', {'basis/spawns/cb.swt': cb_script([
+        cb_trig(1, 'wave1', [cb_spawn(11, 'a1', 'g1', 'tankA', 'z1'), cb_spawn(12, 'a2', 'g1', 'tankA', 'z2'), cb_spawn(13, 'a3', 'g2', 'infA', 'z1'), W,
+                             cb_spawn(14, 'a4', 'g3', 'tankA', 'z3')]),
+        cb_trig(2, 'check', [cb_act(21, 'a_gotoIfObjectAlive', ['a1', 'lbl'])])])})
+    mod(g, 'cb_b', {'basis/spawns/cb.swt': cb_script([
+        cb_trig(1, 'wave1', [cb_spawn(11, 'b1', 'g1', 'tankA', 'z1'), cb_spawn(12, 'b2', 'g1', 'tankB', 'z2'), cb_spawn(13, 'b3', 'g4', 'infB', 'z1'), W,
+                             cb_spawn(14, 'b4', 'g3', 'tankA', 'z3')]),
+        cb_trig(2, 'check', [cb_act(21, 'a_gotoIfObjectAlive', ['b1', 'lbl'])])])})
+    mod(g, 'cb_c', {'basis/spawns/cb.swt': cb_script([   # two waits: another structure
+        cb_trig(1, 'wave1', [cb_spawn(11, 'c1', 'g5', 'tankC', 'z1'), W, W, cb_spawn(14, 'c4', 'g3', 'tankC', 'z3')])])})
+    # a new squad with a new slot and item (Units and Weapons): with Weapons off its slot is missing
+    mod(g, 'c_slots', {'basis/scripts/species/squads.xml': book({'tanks': [['sysname', 'cost', 'weapon_slots_standard'], ['sq_a', '10', 'slot_rifle'], ['sq_b', '20', ''], ['sq_c', '30', ''], ['sq_x', '1', 'slot_new']]}),
+                       'basis/scripts/species/weapon_slots.xml': book({'s': [['sysname', 'slot_type', 'squad_default_item'], ['slot_rifle', 'rifles', 'item_rifle'], ['slot_new', 'new', 'item_new']]}),
+                       'basis/scripts/species/inventory_items.xml': book({'s': [['sysname', 'slot_type'], ['item_rifle', 'rifles'], ['item_new', 'new']]})})
+    # a modules table from before the game added mod_turret (a game patch); the car still names it
+    mod(g, 'old_modules', {'basis/scripts/species/modules.xml': book({'voices': [['sysname', 'hp'], ['mod_hull', '15']]})})
+    FX, FR = 'basis/scripts/species/forces.xml', 'basis/scripts/species/forces_relations.xml'
+    for name, add in (('fa2', ['a1', 'a2']), ('fb2', ['b1', 'b2']), ('fa1', ['a1']), ('fb1', ['b1'])):
+        mod(g, name, {FX: forces_book(F18 + add), FR: relations_book(F18 + add)})
     R = 'basis/spawns/rm.swt'
     RV2 = [x for x in RMV if x[0] != 'v2']
     mod(g, 's_one_r', {R: swt(RMV + [('v_one', 1)], [('start', 'go'), ('one', 'x')])})
@@ -257,7 +350,7 @@ def main():
     mod(g, 'n_one', {N: CORNER.replace('BackButton', notice + 'BackButton')})
     mod(g, 'n_two', {N: CORNER.replace('BackButton', notice + 'Extra\tlabel\t5, 5, 6, 6\nBackButton')}, {'mode': 'replace'})
 
-    def run(case, mods, check, user_types=None, default='merge'):
+    def run(case, mods, check, user_types=None, default='merge', class_rules=False):
         top['mods'] = mods
         json.dump([{'enabled': True, 'folder': m} for m in mods], open(os.path.join(user, 'mods', 'mods.json'), 'w'))
         ut = os.path.join(user, 'mods', 'tdfmm.json')  # the player's load types (the MODS menu's drop-downs, 📄5.3h)
@@ -266,6 +359,7 @@ def main():
         out = os.path.join(work, 'out_' + case)
         args = [exe, 'build', '--game', g, '--user', user, '--out', out, '--workshop', os.path.join(work, 'ws')]
         if default: args += ['--default-mode', default]   # the cases test merging; '' = the engine's own default
+        if not class_rules: args += ['--no-class-rules']   # the older cases test the merges themselves (scripts too)
         r = subprocess.run(args, capture_output=True, text=True)
         report = open(os.path.join(out, 'tdfmm_merge_report.txt'), encoding='utf-8').read() if os.path.exists(os.path.join(out, 'tdfmm_merge_report.txt')) else ''
         try:
@@ -355,6 +449,8 @@ def main():
     def c_swt_bad(out, rep):
         s = text(out, 'basis/spawns/test.swt')
         assert 'name="g_b" type="int" default="7"' in s, s
+    def c_user_type_case(out, rep):   # the player's types apply though tdfmm.json spells the folders differently
+        assert 's_drop_old (replace)' in rep and 'user type' not in rep.lower().split('mods, top')[0], rep
     def c_swt_clash(out, rep):
         s = text(out, 'basis/spawns/test.swt')
         assert 'changed by s_start2' in s and 'changed by s_start\n' not in s, s
@@ -381,6 +477,99 @@ def main():
     def c_swt_small_keeps(out, rep):   # 2 of 3 elements is not a full copy: g_b stays (the old swt_bad_mode case)
         s = text(out, 'basis/spawns/test.swt')
         assert 'name="g_b"' in s, s
+    def c_forces_over(out, rep):   # 22 forces: nothing written for either file, the report and status say why
+        assert not os.path.exists(os.path.join(out, 'basis/scripts/species/forces.xml')), 'forces.xml written'
+        assert not os.path.exists(os.path.join(out, 'basis/scripts/species/forces_relations.xml')), 'relations written'
+        assert '22 forces (the game allows 20)' in rep, rep
+    def c_forces_twenty(out, rep):   # 20: merged, square, rows and columns in the same order
+        b = read_book(eff(out, 'basis/scripts/species/forces_relations.xml'))['items']
+        assert 'a1' in b and 'b1' in b and b['a1']['b1'] == '' and b['b1']['b1'] == '1', b
+        f = read_book(eff(out, 'basis/scripts/species/forces.xml'))['items']
+        assert len(f) == 20, f
+        assert 'factions check' not in rep, rep
+    # ---- the classes (0.3, 📄5.3m), with the class rules on
+    def rd(out, rel): return open(os.path.join(out, rel), encoding='utf-8').read() if os.path.exists(os.path.join(out, rel)) else None
+    def c_new_content(out, rep):   # the preset: new squad in, its shop entry in, nothing else; existing icon/model hidden
+        sq = read_book(eff(out, 'basis/scripts/species/squads.xml'))['tanks']
+        assert sq['sq_a']['cost'] == '10' and 'sq_new' in sq, sq
+        sh = read_book(eff(out, 'basis/scripts/species/shop_presets.xml'))['shops']
+        assert sh['sector_1']['squads'] == 'sq_a:3,sq_b,sq_new:2', sh
+        assert 'new items added: sq_new' in rep, rep
+        assert rd(out, 'basis/textures/ui/pictures/icon_a.dds') == 'VANILLA-ICON', 'icon not hidden'
+        assert rd(out, 'basis/textures/ui/pictures/icon_new.dds') is None, 'new icon written'
+        assert rd(out, 'basis/models/vehicles/tank_a.model') == 'VANILLA-MODEL', 'model not hidden'
+    def c_replace_all(out, rep):
+        sq = read_book(eff(out, 'basis/scripts/species/squads.xml'))['tanks']
+        assert sq['sq_a']['cost'] == '99', sq
+        assert rd(out, 'basis/textures/ui/pictures/icon_a.dds') is None, 'icon hidden'
+    # cb_a on Combine above cb_b (Replace: combined into); cb_c another base
+    CB = {'cb_a': {'mode': 'merge', 'classes': {'campaign': 'combine'}}, 'cb_b': {'mode': 'replace'}, 'cb_c': {'mode': 'replace'}}
+    def c_combine(out, rep):   # 6 units, a1 the same spawn as b1: 3 kept (the average): b1 (named), b3 (group g4), a2
+        t = rd(out, 'basis/spawns/cb.swt')
+        assert t is not None, rep
+        w1 = t[t.index('<Name>wave1</Name>'):t.index('</Trigger>')]
+        units = [u for u in ('a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4') if '<Param>%s</Param>' % u in w1]
+        assert units == ['a2', 'b1', 'b3', 'b4'], (units, w1)   # b2 and a3 out, a1 and a4 duplicates
+        assert w1.index('b3') < w1.index('a2') < w1.index('a_waitTime') < w1.index('b4'), w1   # after cb_b's last spawn of the stretch
+        assert "'b1'" not in t and '<Param>b1</Param>\n<Param>lbl' in t, t   # cb_b's own 'check' trigger
+        import re as _re
+        g = _re.findall(r'guid="(\d+)"', t)
+        assert len(g) == len(set(g)), g   # the added action has a guid of its own
+        assert 'combined into cb_b' in rep, rep
+    def c_combine_units(out, rep):   # 8 units, average 4: boss (named), a2, b2, then b3 with its trailer b4
+        p = os.path.join(out, 'basis/spawns/m.units.swp')
+        assert os.path.exists(p), rep
+        n, names = cu_names(open(p, 'rb').read())
+        assert n == 5 and sorted(names) == [b'a2', b'b2', b'b3', b'b4', b'boss'], (n, names, rep)
+        assert 'too close' in rep and 'entity id taken' in rep and '1 the same in both' in rep, rep
+    def c_combine_squads(out, rep):   # squads 7 and 8 in both, other soldiers: one whole squad from each mod, no mixing
+        n, names = cu_names(open(os.path.join(out, 'basis/spawns/q.units.swp'), 'rb').read())
+        assert n == 6 and sorted(names) == [b'a8', b'a8_1', b'a8_2', b'b7', b'b7_1', b'b7_2'], (n, names, rep)
+    def c_combine_struct(out, rep):   # cb_a's wave1 has one wait, cb_c's (the base) two: left as cb_c has it, reported
+        assert 'another structure' in rep, rep
+    def c_combine_one(out, rep):   # one mod on Combine, none below: its file, nothing written
+        assert rd(out, 'basis/spawns/cb.swt') is None, rep
+    # Run in (📄5.3m §3): c_full changes sq_a to 99 and ships icon_a.dds; the Canada DLC has no copy of either
+    SQ, ICON = 'scripts/species/squads.xml', 'textures/ui/pictures/icon_a.dds'
+    def c_run_not_dlc(out, rep):   # runs in base mode only: the DLC's layer carries the game's copies
+        assert read_book(eff(out, 'basis/' + SQ))['tanks']['sq_a']['cost'] == '99'
+        assert read_book(os.path.join(out, 'dlc/Canada/basis/' + SQ))['tanks']['sq_a']['cost'] == '10'
+        assert rd(out, 'basis/' + ICON) is None and rd(out, 'dlc/Canada/basis/' + ICON) == 'VANILLA-ICON'
+    def c_run_not_base(out, rep):   # runs in the DLC only: the base layer hides it, the DLC's layer shows it again
+        assert read_book(os.path.join(out, 'basis/' + SQ))['tanks']['sq_a']['cost'] == '10'
+        assert read_book(os.path.join(out, 'dlc/Canada/basis/' + SQ))['tanks']['sq_a']['cost'] == '99'
+        assert rd(out, 'basis/' + ICON) == 'VANILLA-ICON' and rd(out, 'dlc/Canada/basis/' + ICON) == 'MOD-ICON'
+    def c_run_all(out, rep):   # runs everywhere: nothing written for the DLC
+        assert not os.path.exists(os.path.join(out, 'dlc/Canada/basis/' + SQ)) and rd(out, 'dlc/Canada/basis/' + ICON) is None
+    def c_icons_off(out, rep):   # one class off: the icon hidden, the tables merged as the mod says
+        assert rd(out, 'basis/textures/ui/pictures/icon_a.dds') == 'VANILLA-ICON', 'icon not hidden'
+        assert rd(out, 'basis/models/vehicles/tank_a.model') is None, 'model hidden'
+        sq = read_book(eff(out, 'basis/scripts/species/squads.xml'))['tanks']
+        assert sq['sq_a']['cost'] == '99', sq
+    def c_weapons_off(out, rep):   # a table class off: the game's table is written over the mod's
+        assert guns(out)['gun_b']['damage'] == '20', guns(out)
+    def c_campaign_replace(out, rep):   # scripts aren't merged with the class rules on: the top mod's whole file
+        s = text(out, 'basis/spawns/test.swt')
+        assert '<Name>one</Name>' in s and '<Name>two</Name>' not in s, s
+    def c_files_beat_class(out, rep):   # a per-file pattern still merges scripts
+        s = text(out, 'basis/spawns/test.swt')
+        assert '<Name>one</Name>' in s and '<Name>two</Name>' in s, s
+    def c_allow_remove_off(out, rep):
+        b = read_book(eff(out, 'basis/scripts/species/rel.xml'))['items']
+        assert 'civilian' in b and 'bandits' in b, b
+        assert 'removed (not in its copy)' not in rep, rep
+    def c_refs_ok(out, rep):
+        assert 'main game: 0 missing slots, 0 missing default items' in rep, rep
+    def c_alts(out, rep):   # the pick and the loadout entry are new content; SQ_A is sq_a; none of them reported missing
+        sh = read_book(eff(out, 'basis/scripts/species/shop_presets.xml'))['shops']
+        assert sh['sector_1']['squads'] == 'sq_a:3,sq_b,sq_b;sq_alt:2,sq_car@pre', sh
+        assert '0 shop entries for missing content' in rep, rep
+    def c_links_missing(out, rep):   # Replace with the old table: mod_turret gone, the car names it
+        assert '1 modules named but missing' in rep and 'cars car_a: modules mod_turret missing' in rep, rep
+    def c_links_ok(out, rep):
+        assert 'links between vehicle and weapon tables: none missing' in rep, rep
+    def c_refs_missing(out, rep):   # Weapons off: the new squad's slot isn't loaded
+        assert 'main game: 1 missing slots' in rep and 'squad sq_x: slot slot_new missing' in rep, rep
     def c_rel_removed(out, rep):
         b = read_book(eff(out, 'basis/scripts/species/rel.xml'))['items']
         assert 'civilian' not in b and 'bandits' in b, b
@@ -438,12 +627,36 @@ def main():
         # a load type that isn't one ("Merge") is skipped, so the mod merges in every format: here it brings back the
         # variable a replace-mod below dropped (the script merge used to read an unknown value as replace)
         run('swt_bad_mode', ['s_gb_old', 's_drop_old'], c_swt_bad, user_types={'s_drop_old': {'mode': 'replace'}, 's_gb_old': {'mode': 'Merge'}}),
+        # tdfmm.json and mods.json may spell a folder in different cases (4 Dec): still the same mod
+        run('user_type_case', ['s_gb_old', 's_drop_old'], c_user_type_case, user_types={'S_Drop_Old': {'mode': 'replace'}, 'S_GB_OLD': {'mode': 'Merge'}}),
         run('swt_same_trigger', ['s_start2', 's_start'], c_swt_clash),
         # a vanilla element missing from a mod's copy was removed by its author (Uprising Sandbox's sector_shaffle)
         run('swt_removed', ['s_one_r', 's_drop'], c_swt_removed),
         run('swt_partial_keeps', ['s_part', 's_one_r'], c_swt_partial_keeps),
         run('swt_small_keeps', ['s_one', 's_drop_old'], c_swt_small_keeps),
         run('table_removed', ['r_drop'], c_rel_removed),
+        run('class_new_content', ['c_full'], c_new_content, user_types={'c_full': {'mode': 'merge', 'preset': 'new_content_only'}}, class_rules=True),
+        run('combine', ['cb_a', 'cb_b'], c_combine, user_types=CB, class_rules=True),
+        run('combine_units', ['cu_a', 'cu_b'], c_combine_units, user_types={'cu_a': {'mode': 'merge', 'preset': 'combine'}, 'cu_b': {'mode': 'replace'}}, class_rules=True),
+        run('combine_squads', ['cq_a', 'cq_b'], c_combine_squads, user_types={'cq_a': {'mode': 'merge', 'preset': 'combine'}, 'cq_b': {'mode': 'replace'}}, class_rules=True),
+        run('combine_structure', ['cb_a', 'cb_c'], c_combine_struct, user_types=CB, class_rules=True),
+        run('combine_one', ['cb_a'], c_combine_one, user_types=CB, class_rules=True),
+        run('run_in_not_dlc', ['c_full'], c_run_not_dlc, user_types={'c_full': {'mode': 'merge', 'off_in': ['Canada']}}, class_rules=True),
+        run('run_in_not_base', ['c_full'], c_run_not_base, user_types={'c_full': {'mode': 'merge', 'off_in': ['campaign']}}, class_rules=True),
+        run('run_in_all', ['c_full'], c_run_all, user_types={'c_full': {'mode': 'merge'}}, class_rules=True),
+        run('class_replace_all', ['c_full'], c_replace_all, user_types={'c_full': {'mode': 'merge', 'preset': 'replace_all'}}, class_rules=True),
+        run('class_icons_off', ['c_full'], c_icons_off, user_types={'c_full': {'mode': 'merge', 'classes': {'icons': 'off'}}}, class_rules=True),
+        run('class_weapons_off', ['m_dmg'], c_weapons_off, user_types={'m_dmg': {'mode': 'merge', 'classes': {'weapons': 'off'}}}, class_rules=True),
+        run('class_campaign_replace', ['s_one', 's_two'], c_campaign_replace, class_rules=True),
+        run('class_files_beat_class', ['s_one', 's_two'], c_files_beat_class, user_types={m: {'mode': 'merge', 'files': {'spawns/*.swt': 'merge'}} for m in ('s_one', 's_two')}, class_rules=True),
+        run('refs_ok', ['c_slots'], c_refs_ok, class_rules=True),
+        run('links_missing', ['old_modules'], c_links_missing, user_types={'old_modules': {'mode': 'replace'}}, class_rules=True),
+        run('links_ok', ['old_modules'], c_links_ok, user_types={'old_modules': {'mode': 'merge'}}, class_rules=True),
+        run('shop_list_forms', ['c_alts'], c_alts, user_types={'c_alts': {'mode': 'merge', 'preset': 'new_content_only'}}, class_rules=True),
+        run('refs_missing', ['c_slots'], c_refs_missing, user_types={'c_slots': {'mode': 'merge', 'classes': {'weapons': 'off'}}}, class_rules=True),
+        run('class_allow_remove_off', ['r_drop'], c_allow_remove_off, user_types={'r_drop': {'mode': 'merge', 'allow_remove': False}}, class_rules=True),
+        run('forces_over_20', ['fa2', 'fb2'], c_forces_over),
+        run('forces_twenty', ['fa1', 'fb1'], c_forces_twenty),
         run('table_partial_kept', ['r_drop', 'r_part'], c_rel_partial_kept),
         run('table_partial_alone', ['r_part'], c_rel_partial_alone),
         run('table_old_copy_keeps', ['m_old'], c_old_copy_keeps),

@@ -35,7 +35,7 @@ static void logf_(const char *fmt, ...) {
 
 /* ---- what the code calls in game.dll, as RVAs, set by ui_start from resolve_ui (resolve.c); names as in 📄5.3h */
 static uint32_t RVA_ROW_UPDATE, RVA_CALLSITE, RVA_FIND_CHILD, RVA_COMBO_ADD, RVA_LIST_SELECT, RVA_LIST_TEXT,
-    RVA_EDIT_SETTEXT, RVA_COMBO_CONNECT, RVA_COMBO_VTABLE, RVA_SET_TEXT, RVA_ROW_VTABLE, RVA_SEL_FUNCTOR_VT,
+    RVA_EDIT_SETTEXT, RVA_COMBO_CONNECT, RVA_COMBO_VTABLE, RVA_SET_TEXT, RVA_ADD_LISTENER, RVA_BUTTON_REDRAW, RVA_ROW_VTABLE, RVA_SEL_FUNCTOR_VT,
     RVA_SEL_CALL, RVA_RESTORE_SEL, RVA_RESTORE_CALLSITE, RVA_WIN_CLICK, RVA_ASK_VTABLE, RVA_ASK_CALL,
     RVA_WINDOW_VTABLE;
 /* offsets read out of the game's own code by resolve_ui (they moved between builds: enabled +0x84 on 1.09.1220,
@@ -64,10 +64,24 @@ typedef void *(*list_text_fn)(void *list, size_t i);
 typedef void (*edit_settext_fn)(void *edit, void *text);
 typedef void *(*connect_fn)(void *signal, void *connection, void *function, void *tracker);
 typedef void (*set_text_fn)(void *text, const msvc_string *s);
+typedef void (*add_listener_fn)(void *button, void *listener);
 typedef void (*sel_call_fn)(void *self, void *a, void *b, void *c);
 typedef void *(*list_item_fn)(void *list, size_t i);
 
-static const char *MODES[] = {"Merge", "Add only", "Replace"};
+/* the main drop-down (user, 4 Dec): the three load types and the Add new content only preset; Custom is shown (the
+   drop-down's text, nothing selected) when ADVANCED sets anything else, never picked. Load type numbers (tdfmm.json):
+   0 merge, 1 append, 2 replace. */
+static const char *MAIN_NAMES[] = {"Merge", "Add only", "Add new content", "Replace", "Custom"};
+#define MAIN_N 5        /* Custom (user, 5 Dec: the drop-down keeps it): picking it opens ADVANCED */
+#define MAIN_CUSTOM 4
+static const char *ROW_NAMES[] = {"Merge", "Add only", "Add new", "Replace", "Custom"};   /* the list row's label */
+static const char *CLASS_MODES[TJ_MODES] = {"Merge", "Add only", "Replace", "Off", "Add new items", "Combine (experimental)"};
+/* the presets (user, 5 Dec: the base load types are presets too): Mod default resets to the author's load type;
+   Custom is what any class change gives, and picking it changes nothing */
+static const char *PRESET_NAMES[] = {"Mod default", "Merge", "Add only", "Add new content", "Replace", "Combine (experimental)", "Custom"};
+#define PRESET_N 7
+#define PRESET_COMBINE 5   /* tdfmm.json preset 3, "combine": campaign and maps combined (📄5.3m §5) */
+#define PRESET_CUSTOM 6
 #define MODE_DEFAULT 2   /* Replace: as without the manager, until the player picks Merge or Add only (user, 2 Dec) */
 
 /* ---- load types saved in <user data>\mods\tdfmm.json, the file the merge engine reads (📄5.3f):
@@ -75,22 +89,38 @@ static const char *MODES[] = {"Merge", "Add only", "Replace"};
    default (its mod.json "tdfmm": { "mode": ... }), else Replace. Read and written through the engine's JSON code
    (types_json.cpp); a save keeps anything else in the file (e.g. per-file "files" overrides). */
 #define MAXMODS 512
-static struct { char folder[128]; int mode, open_mode, user; } g_modes[MAXMODS];
+/* adv: the advanced mode's settings (📄5.3m): preset (-1 none = the mod's default), a load type per class (-1 not
+   set), allow_remove (-1 not set = allowed, 0 not allowed); open_adv what they were when the window opened */
+typedef struct { int preset, cls[TJ_CLASSES], rm, off; tj_custom c; } adv_t;   /* c: the custom setup kept for Custom */   /* off: Run in, the modes it doesn't run in (tj bits) */
+static struct { char folder[128]; int mode, open_mode, user; adv_t adv, open_adv; } g_modes[MAXMODS];
+static void adv_clear(adv_t *a) { a->preset = -1, a->rm = -1, a->off = 0; for (int k = 0; k < TJ_CLASSES; k++) a->cls[k] = -1; }
 static int g_nmodes;
 static void types_path(wchar_t *out, size_t n) { wfmt(out, n, L"%ls\\mods\\tdfmm.json", H->user_dir); }
 static int find_mode(const char *f) {
-  for (int i = 0; i < g_nmodes; i++) if (!strcmp(g_modes[i].folder, f)) return i;
+  for (int i = 0; i < g_nmodes; i++) if (!_stricmp(g_modes[i].folder, f)) return i;   // folder names ignore case
   return -1;
 }
 static int add_mode(const char *f, int m, int user) {
   if (g_nmodes >= MAXMODS) return -1;
   snprintf(g_modes[g_nmodes].folder, 128, "%s", f);
   g_modes[g_nmodes].mode = g_modes[g_nmodes].open_mode = m, g_modes[g_nmodes].user = user;
+  adv_clear(&g_modes[g_nmodes].adv), adv_clear(&g_modes[g_nmodes].open_adv);
+  g_modes[g_nmodes].adv.c.has = g_modes[g_nmodes].open_adv.c.has = 0;
   return g_nmodes++;
 }
 static void got_type(void *ctx, const char *f, int m) {
   int *count = (int *)ctx;
   if (find_mode(f) < 0 && add_mode(f, m, 1) >= 0) ++*count;
+}
+static int mode_of(const char *f);
+static void got_adv(void *ctx, const char *f, int preset, const int *cls, int rm, int off, const tj_custom *c) {
+  (void)ctx;
+  int i = find_mode(f);
+  if (i < 0) { mode_of(f); i = find_mode(f); }
+  if (i < 0) return;
+  g_modes[i].adv.preset = preset, g_modes[i].adv.rm = rm, g_modes[i].adv.off = off, g_modes[i].adv.c = *c;
+  for (int k = 0; k < TJ_CLASSES; k++) g_modes[i].adv.cls[k] = cls[k];
+  g_modes[i].open_adv = g_modes[i].adv;
 }
 static void load_types(void) {   /* at plugin load: the player's saved picks */
   wchar_t p[1024];
@@ -100,6 +130,10 @@ static void load_types(void) {   /* at plugin load: the player's saved picks */
   if (r == -1) logf_("drop-downs: no tdfmm.json yet: every mod shows its author's load type, else Replace");
   else if (r == -2) logf_("drop-downs: tdfmm.json is not a JSON object: ignored (it will be kept as tdfmm.json.bad at the first save)");
   else logf_("drop-downs: tdfmm.json: %d saved load type%s", count, count == 1 ? "" : "s");
+  if (r >= 0) {
+    int na = tj_load_adv(p, got_adv, NULL);
+    if (na > 0) logf_("advanced: tdfmm.json: %d mod%s with advanced settings", na, na == 1 ? "" : "s");
+  }
 }
 static void save_type(const char *f, int m) {   /* one pick into tdfmm.json, keeping the rest of the file */
   wchar_t p[1024];
@@ -119,6 +153,47 @@ static int mode_of(const char *f) {
   }
   return g_modes[i].mode;
 }
+static adv_t *adv_of(const char *f) {
+  int i = find_mode(f);
+  if (i < 0) { mode_of(f); i = find_mode(f); }
+  return i < 0 ? NULL : &g_modes[i].adv;
+}
+static int adv_custom(const adv_t *a) {   /* a preset other than the mod's default, or any class set */
+  if (!a) return 0;
+  if (a->preset > 0) return 1;
+  for (int k = 0; k < TJ_CLASSES; k++) if (a->cls[k] >= 0) return 1;
+  return 0;
+}
+static int adv_classes_set(const adv_t *a) { int n = 0; if (a) for (int k = 0; k < TJ_CLASSES; k++) n += a->cls[k] >= 0; return n; }
+static int mode_of(const char *f);
+static void set_mode(const char *f, int m);
+/* Custom (user, 5 Dec): picking a preset or a load type keeps the mod's custom setup (its classes, over its preset or
+   load type); picking Custom brings it back. Nothing kept: Custom changes nothing. */
+static void adv_keep(const char *f, adv_t *a) {
+  if (!a || (!adv_classes_set(a) && a->preset < 2)) return;   /* classes set, or a preset beyond the main drop-down's */
+  a->c.has = 1, a->c.preset = a->preset, a->c.mode = mode_of(f);
+  for (int k = 0; k < TJ_CLASSES; k++) a->c.classes[k] = a->cls[k];
+}
+static int adv_back_to_custom(const char *f, adv_t *a) {
+  if (!a || !a->c.has || adv_classes_set(a) || a->preset >= 2) return 0;
+  a->preset = a->c.preset;
+  for (int k = 0; k < TJ_CLASSES; k++) a->cls[k] = a->c.classes[k];
+  if (a->c.mode >= 0) set_mode(f, a->c.mode);
+  logf_("advanced: %s: back to its custom setup", f);
+  return 1;
+}
+static int main_index(const char *f) {   /* the main drop-down's entry for mod f, MAIN_CUSTOM for Custom */
+  adv_t *a = adv_of(f);
+  if (a && (adv_classes_set(a) || a->preset >= 2)) return MAIN_CUSTOM;
+  if (a && a->preset == 1) return 2;
+  int m = mode_of(f);
+  return m == 2 ? 3 : m;
+}
+static int adv_differs(const adv_t *a, const adv_t *b) {
+  if (a->preset != b->preset || a->rm != b->rm || a->off != b->off || memcmp(&a->c, &b->c, sizeof a->c)) return 1;
+  for (int k = 0; k < TJ_CLASSES; k++) if (a->cls[k] != b->cls[k]) return 1;
+  return 0;
+}
 /* a pick is pending until the window closes the way the game keeps its own changes (T5: "No" kept it):
    BACK with nothing to restart for, or "yes" in the restart dialog, saves it; "no", or the window going away
    otherwise, puts back the type it had when the window opened. */
@@ -129,20 +204,30 @@ static void set_mode(const char *f, int m) {
   g_modes[i].mode = m;
 }
 static void types_opened(void) {   /* the MODS window opened: what a restart is measured against */
-  for (int i = 0; i < g_nmodes; i++) g_modes[i].open_mode = g_modes[i].mode;
+  for (int i = 0; i < g_nmodes; i++) g_modes[i].open_mode = g_modes[i].mode, g_modes[i].open_adv = g_modes[i].adv;
+}
+static void save_adv(int i) {
+  wchar_t p[1024];
+  types_path(p, 1024);
+  adv_t *a = &g_modes[i].adv;
+  int r = tj_save_adv(p, g_modes[i].folder, a->preset, a->cls, a->rm, a->off, &a->c);
+  logf_("advanced: tdfmm.json: %s: preset %s, %s, removals %s (%s)", g_modes[i].folder, a->preset >= 0 ? tj_preset_key(a->preset) : "none",
+        adv_custom(a) ? "classes set" : "no classes set", a->rm == 0 ? "not allowed" : "allowed", r ? "saved" : "can't write: kept for this session");
 }
 static int types_commit(void) {
   int k = 0;
-  for (int i = 0; i < g_nmodes; i++)
+  for (int i = 0; i < g_nmodes; i++) {
     if (g_modes[i].mode != g_modes[i].open_mode) save_type(g_modes[i].folder, g_modes[i].mode), g_modes[i].open_mode = g_modes[i].mode, g_modes[i].user = 1, k++;
+    if (adv_differs(&g_modes[i].adv, &g_modes[i].open_adv)) save_adv(i), g_modes[i].open_adv = g_modes[i].adv, k++;
+  }
   return k;
 }
 static int types_discard(void) {
   int k = 0;
   for (int i = 0; i < g_nmodes; i++)
-    if (g_modes[i].mode != g_modes[i].open_mode) {
+    if (g_modes[i].mode != g_modes[i].open_mode || adv_differs(&g_modes[i].adv, &g_modes[i].open_adv)) {
       logf_("drop-downs: load type of %s back to %s (not saved)", g_modes[i].folder, tj_mode_key(g_modes[i].open_mode));
-      g_modes[i].mode = g_modes[i].open_mode, k++;
+      g_modes[i].mode = g_modes[i].open_mode, g_modes[i].adv = g_modes[i].open_adv, k++;
     }
   return k;
 }
@@ -198,7 +283,7 @@ static void load_folders(void) {
   tj_folders(p, g_folders, sizeof g_folders);
 }
 static int is_folder(const char *f) {
-  for (const char *q = g_folders; *q; q += strlen(q) + 1) if (!strcmp(q, f)) return 1;
+  for (const char *q = g_folders; *q; q += strlen(q) + 1) if (!_stricmp(q, f)) return 1;
   return 0;
 }
 static void folder_of(uint8_t *rec, char *out, size_t n) {
@@ -235,7 +320,7 @@ static void row_show(void *row) {
   if (t && !is_obj(t, 0x160)) { mismatch("a row's ENABLED label"); return; }
   char f[128];
   folder_of(*(uint8_t **)(r + 0x1a0), f, sizeof f);
-  if (t && has_type(f) && !g_off) set_text(t, MODES[mode_of(f)]);
+  if (t && has_type(f) && !g_off) set_text(t, ROW_NAMES[main_index(f)]);
 }
 
 /* ---- the drop-down's handler: an MSVC std::function implementation (vtable + one captured pointer, the window).
@@ -262,16 +347,32 @@ static void *selected_row(void *window) {
   return item;
 }
 
+static void on_selection(void *window);
+static void adv_refresh(void *window);
+static void adv_summary(void *window, const char *f);
+static void adv_open(void *window);
 static void fi_call(fn_impl *self, void *a1, size_t *index) {
   (void)a1;
   size_t i = index ? *index : 99;
   void *row = selected_row(self->window);
   char f[128] = "";
   if (row) folder_of(*(uint8_t **)((uint8_t *)row + 0x1a0), f, sizeof f);
-  if (!f[0] || i > 2) { logf_("drop-downs: drop-down changed to index %llu, but no mod is selected", (unsigned long long)i); return; }
-  set_mode(f, (int)i);
+  if (!f[0] || i >= MAIN_N) { logf_("drop-downs: drop-down changed to index %llu, but no mod is selected", (unsigned long long)i); return; }
+  adv_t *a = adv_of(f);
+  if (i == MAIN_CUSTOM) {   /* Custom: the mod's kept custom setup, if it has one */
+    if (!adv_back_to_custom(f, a)) logf_("drop-downs: %s: no custom setup to go back to (set classes in ADVANCED)", f);
+    row_show(row);
+    adv_summary(self->window, f);
+    return;
+  }
+  adv_keep(f, a);
+  int rm = a ? a->rm : -1, off = a ? a->off : 0;   /* removals and Run in stay */
+  if (a) { if (adv_custom(a)) logf_("advanced: %s: classes and preset cleared by the load type", f); adv_clear(a); a->rm = rm, a->off = off; }
+  if (i == 2) { if (a) a->preset = 1; }    /* Add new content: the preset, over the mod's load type */
+  else set_mode(f, i == 3 ? 2 : (int)i);
   row_show(row);
-  logf_("drop-downs: load type of %s set to %s", f, MODES[i]);
+  adv_summary(self->window, f);
+  logf_("drop-downs: load type of %s set to %s", f, MAIN_NAMES[i]);
 }
 
 static void combo_select(uint8_t *c, size_t sel) {
@@ -282,6 +383,347 @@ static void combo_select(uint8_t *c, size_t sel) {
   ((list_select_fn)(G + RVA_LIST_SELECT))(list, sel);
   void *txt = ((list_text_fn)(G + RVA_LIST_TEXT))(list, sel);
   if (edit && txt) ((edit_settext_fn)(G + RVA_EDIT_SETTEXT))(edit, txt);
+}
+/* text in the drop-down with nothing selected (index -1, as the game's own clear): any pick then signals a change */
+static void combo_text(uint8_t *c, const char *t) {
+  void *edit = *(void **)(c + 0x1a0);
+  if (!edit || !is_obj(edit, 8)) return;
+  *(size_t *)(c + 0x1c8) = (size_t)-1;
+  msvc_string s;
+  sso(&s, t);
+  ((edit_settext_fn)(G + RVA_EDIT_SETTEXT))(edit, &s);
+}
+static void combo_show(uint8_t *c, int i, int n) { if (i >= 0 && i < n) combo_select(c, (size_t)i); else combo_text(c, "Custom"); }
+
+/* ---- the advanced mode (0.3, 📄5.3m §7; the design canvas, user 4 Dec): ADVANCED... under the load-type drop-down
+   opens a menu over the list and description area: a preset, a load type per class of file with what it gives, Others
+   (always loaded), whether the mod may remove content, checks, the load types explained; APPLY keeps the changes, BACK
+   or the window's BACK puts them back, RESET TO MOD DEFAULTS clears them. Its widgets are in the window layout
+   (ui_layouts.cpp) at fixed places (code can't move them, 📄5.3h), hidden until opened; the game's widgets there are
+   hidden while it's open and put back as they were. Kept changes are pending like load types: saved by BACK of the
+   window (or "yes" to restart). Each drop-down's change signal names the drop-down, so one handler serves them all;
+   its captured pointer is a tag (1000 preset, 1100+r class row r). Buttons reach the window's slot 22 (hook_wclick). */
+static int g_adv_open;          /* the menu is open in g_adv_window */
+static void *g_adv_window;
+static int g_adv_filled;        /* drop-downs filled and connected in g_adv_window */
+static char g_adv_folder[128];  /* the mod the menu shows */
+static adv_t g_adv_snap;        /* its settings when the menu opened: BACK puts them back */
+static int g_adv_snap_mode;     /* and its load type (the presets set it) */
+static int g_counts[TJ_CLASSES + 1], g_counts_ok;
+static char g_counts_folder[128];
+static int g_said_no_adv;
+static const char *GAME_HIDE[] = {"Text1", "frame_2", "description_panel", "frame_3", "list_background",
+    "scrollbar_background", "mods_list", "button_down_disabled", "button_up_disabled", "move_up_button",
+    "move_down_button", "active_mods_checkbox", "change_mod_status_enable", "change_mod_status_disable",
+    "tdfmm_load_type", "tdfmm_adv_button", "tdfmm_adv_button_text", "tdfmm_adv_button_sum"};
+#define NHIDE (sizeof GAME_HIDE / sizeof *GAME_HIDE)
+static signed char g_hidden_was[NHIDE];   /* each one's visible flag before the menu opened, -1 not found */
+static const char *OURS[] = {"tdfmm_adv_title", "tdfmm_adv_frame_l_bg", "tdfmm_adv_frame_l", "tdfmm_adv_frame_r_bg",
+    "tdfmm_adv_frame_r", "tdfmm_adv_run_head", "tdfmm_adv_run_label_0", "tdfmm_adv_run_label_1", "tdfmm_adv_run_label_2",
+    "tdfmm_adv_run_label_3", "tdfmm_adv_run_0", "tdfmm_adv_run_1", "tdfmm_adv_run_2", "tdfmm_adv_run_3", "tdfmm_adv_run_note",
+    "tdfmm_adv_preset_label",
+    "tdfmm_adv_preset", "tdfmm_adv_preset_hint", "tdfmm_adv_head_0", "tdfmm_adv_head_1", "tdfmm_adv_head_2",
+    "tdfmm_adv_head_3", "tdfmm_adv_fixed_12", "tdfmm_adv_remove_label", "tdfmm_adv_remove", "tdfmm_adv_remove_note",
+    "tdfmm_adv_checks_head", "tdfmm_adv_checks", "tdfmm_adv_types_head", "tdfmm_adv_types", "tdfmm_adv_hint",
+    "tdfmm_adv_reset", "tdfmm_adv_reset_text", "tdfmm_adv_apply", "tdfmm_adv_apply_text"};
+static const char *ROW_PARTS[] = {"tdfmm_adv_label_", "tdfmm_adv_files_", "tdfmm_adv_class_", "tdfmm_adv_note_"};
+static const char *NOTES[TJ_MODES] = {"changes and new content, mixed with other mods", "new content only, at the game's values",
+    "the mod's files as they are", "the game's own (or the mods below)", "new units and items added to the shops",
+    "its units mixed into the mod below, in equal shares"};
+static const char *LEVEL_NOTES[TJ_MODES] = {"level bonuses, mixed with other mods", "level bonuses for its new units only",
+    "its level table as it is", "the game's level bonuses", "", ""};
+static void *adv_root(void *window) {
+  if (!is_obj(window, 0x180)) return NULL;
+  void *r = *(void **)((uint8_t *)window + 0x120);
+  return is_obj(r, 0x160) ? r : NULL;
+}
+static void *adv_w(void *root, const char *name) {
+  void *w = find_child(root, name);
+  return w && is_obj(w, 0x160) ? w : NULL;
+}
+static void *adv_combo(void *root, const char *name) {
+  void *c = find_child(root, name);
+  return c && is_class(c, RVA_COMBO_VTABLE, 0x1e0) ? c : NULL;
+}
+static void adv_text(void *root, const char *name, const char *t) { void *w = adv_w(root, name); if (w) set_text(w, t); }
+static void adv_ours(void *root, int v) {   /* our menu's widgets on or off */
+  char n[64];
+  for (size_t k = 0; k < sizeof OURS / sizeof *OURS; k++) { void *w = adv_w(root, OURS[k]); if (w) set_visible(w, v); }
+  for (int r = 0; r <= TJ_CLASSES; r++)
+    for (size_t p = 0; p < sizeof ROW_PARTS / sizeof *ROW_PARTS; p++) {
+      snprintf(n, sizeof n, "%s%d", ROW_PARTS[p], r);
+      void *w = adv_w(root, n);
+      if (w) set_visible(w, v);
+    }
+}
+static void adv_game(void *root, int open) {   /* the game's widgets in the menu's place: hidden, or back as they were */
+  for (size_t k = 0; k < NHIDE; k++) {
+    uint8_t *w = (uint8_t *)adv_w(root, GAME_HIDE[k]);
+    if (open) { g_hidden_was[k] = w ? (signed char)(w[0x5b] != 0) : -1; if (w) set_visible(w, 0); }
+    else if (w && g_hidden_was[k] >= 0) set_visible(w, g_hidden_was[k]);
+  }
+}
+/* a check button's state: the game flips +0x26c itself on a click (0x2c4e50, check mode: +0x268 == 1) and then tells
+   its listeners; set from code, it's redrawn by the game's own call (BUTTON_REDRAW, the not-hovered look) */
+typedef void (*redraw_fn)(void *button, char a);
+static int check_ok(uint8_t *b) { return b && readable(b, 0x270) && *(int32_t *)(b + 0x268) == 1; }
+static void check_set(uint8_t *b, int on) {
+  if (!check_ok(b) || (b[0x26c] != 0) == (on != 0)) return;
+  b[0x26c] = (uint8_t)(on != 0);
+  ((redraw_fn)(G + RVA_BUTTON_REDRAW))(b, 0);
+}
+static void fa_call(fn_impl *self, void *a1, size_t *index);
+static const void *fa_type(fn_impl *self) { (void)self; static const char ti[32] = "tdfmm_advanced_handler"; return ti; }
+static void *FA_VT[6] = {(void *)fi_copy, (void *)fi_copy, (void *)fa_call, (void *)fa_type, (void *)fi_delete, (void *)fi_get};
+static void adv_connect(void *combo, uintptr_t tag) {
+  struct { fn_impl impl; uint8_t pad[0x38 - sizeof(fn_impl)]; fn_impl *ptr; } fn;
+  memset(&fn, 0, sizeof fn);
+  fn.impl.vt = FA_VT, fn.impl.window = (void *)tag, fn.ptr = &fn.impl;
+  void *conn[2] = {0, 0};
+  ((connect_fn)(G + RVA_COMBO_CONNECT))((uint8_t *)combo + 0x1d0, conn, &fn, NULL);
+  if (g_nhandles < 256) { g_handles[g_nhandles][0] = conn[0]; g_handles[g_nhandles][1] = conn[1]; g_nhandles++; }
+}
+static void adv_add(void *combo, const char *t) { msvc_string s; sso(&s, t); ((combo_add_fn)(G + RVA_COMBO_ADD))(combo, &s); }
+static int adv_fill(void *window, void *root) {   /* once per window: entries, handlers and the fixed texts */
+  if (g_adv_window == window && g_adv_filled) return 1;
+  void *pc = adv_combo(root, "tdfmm_adv_preset");
+  if (!pc || !adv_w(root, "tdfmm_adv_apply")) { if (!g_said_no_adv++) logf_("advanced: the menu's widgets aren't in the MODS window (layout not loaded?): no ADVANCED"); return 0; }
+  for (int k = 0; k < PRESET_N; k++) adv_add(pc, PRESET_NAMES[k]);
+  adv_connect(pc, 1000);
+  for (int r = 0; r < TJ_CLASSES; r++) {
+    char n[64];
+    snprintf(n, sizeof n, "tdfmm_adv_class_%d", r);
+    void *c = adv_combo(root, n);
+    if (!c) continue;
+    int m[TJ_MODES], k = tj_class_modes(r, m, TJ_MODES);
+    for (int j = 0; j < k; j++) adv_add(c, CLASS_MODES[m[j]]);
+    adv_connect(c, 1100 + (uintptr_t)r);
+  }
+  adv_text(root, "tdfmm_adv_preset_label", "PRESET");
+  adv_text(root, "tdfmm_adv_preset_hint", "Changing any class below switches this to Custom.");
+  adv_text(root, "tdfmm_adv_head_0", "CLASS"), adv_text(root, "tdfmm_adv_head_1", "FILES");
+  adv_text(root, "tdfmm_adv_head_2", "LOAD TYPE"), adv_text(root, "tdfmm_adv_head_3", "WHAT YOU GET");
+  adv_text(root, "tdfmm_adv_label_12", "Others");
+  adv_text(root, "tdfmm_adv_fixed_12", "loads with the mod");
+  adv_text(root, "tdfmm_adv_note_12", "file types the game doesn't have (for DLL content)");
+  adv_text(root, "tdfmm_adv_run_head", "RUN IN");
+  for (int k = 0; k < TJ_RUN; k++) { char n[48]; snprintf(n, sizeof n, "tdfmm_adv_run_label_%d", k); adv_text(root, n, tj_run_name(k)); }
+  adv_text(root, "tdfmm_adv_run_note", "Skirmish follows Campaign. Switching mode reloads the game.");
+  adv_text(root, "tdfmm_adv_remove_label", "Allow mod to remove content");
+  adv_text(root, "tdfmm_adv_remove_note", "Rows, triggers and factions the mod's full copies leave out are removed, as when the game loads the mod alone. Off: they stay.");
+  adv_text(root, "tdfmm_adv_checks_head", "CHECKS");
+  adv_text(root, "tdfmm_adv_types_head", "LOAD TYPES");
+  adv_text(root, "tdfmm_adv_types", "Merge: the mod's changes and new content, mixed with other mods.\n"
+                                    "Add only: only what the mod adds; existing values stay.\n"
+                                    "Add new items: the mod's new units and items put into existing shops.\n"
+                                    "Replace: the mod's files as they are.\n"
+                                    "Off: the game's own (or the mods below).\n"
+                                    "Combine (experimental): campaign and maps; the units this mod spawns or places, mixed into the mod below in equal shares.");
+  adv_text(root, "tdfmm_adv_hint", "Changes apply after the game restarts, like load types.");
+  adv_text(root, "tdfmm_adv_reset_text", "RESET TO MOD DEFAULTS");
+  adv_text(root, "tdfmm_adv_apply_text", "APPLY");
+  g_adv_window = window, g_adv_filled = 1;
+  logf_("advanced: MODS window %p: menu filled and connected", window);
+  return 1;
+}
+static int adv_class_mode(const char *f, int r) {   /* what class r gets for mod f (as the engine reads it) */
+  adv_t *a = adv_of(f);
+  if (a && a->cls[r] >= 0) return a->cls[r];
+  return tj_effective(r, a ? a->preset : -1, mode_of(f));
+}
+/* the ADVANCED... button's summary on the main view: what ADVANCED sets beyond the drop-down */
+static void adv_summary(void *window, const char *f) {
+  void *root = adv_root(window);
+  if (!root || !f || !f[0]) return;
+  adv_text(root, "tdfmm_adv_button_text", "ADVANCED...");
+  adv_t *a = adv_of(f);
+  char t[96] = "";
+  int n = adv_classes_set(a);
+  if (n) snprintf(t, sizeof t, "%d class%s", n, n == 1 ? "" : "es");
+  else if (a && a->preset == 2) snprintf(t, sizeof t, "Replace all");
+  if (a && a->off) {
+    int on = 0;
+    for (int k = 0; k < TJ_RUN; k++) on += !(a->off & (1 << k));
+    snprintf(t + strlen(t), sizeof t - strlen(t), "%s%d of %d modes", t[0] ? ", " : "", on, TJ_RUN);
+  }
+  if (a && a->rm == 0) snprintf(t + strlen(t), sizeof t - strlen(t), "%sremovals off", t[0] ? ", " : "");
+  adv_text(root, "tdfmm_adv_button_sum", t);
+  void *lc = adv_combo(root, "tdfmm_load_type");
+  if (lc) combo_show((uint8_t *)lc, main_index(f), MAIN_N);
+}
+/* the preset drop-down's entry for mod f: a class set is Custom; else the preset or the load type */
+static int preset_index(const char *f) {
+  adv_t *a = adv_of(f);
+  if (!a || adv_classes_set(a)) return PRESET_CUSTOM;
+  if (a->preset == 1) return 3;
+  if (a->preset == 2) return 4;
+  if (a->preset == 3) return PRESET_COMBINE;
+  int m = mode_of(f);
+  return m == 0 ? 1 : m == 1 ? 2 : 4;
+}
+/* the menu for mod f, as it is now */
+static void adv_refresh(void *window) {
+  if (g_off || !g_adv_open || window != g_adv_window || !g_adv_folder[0]) return;
+  void *root = adv_root(window);
+  if (!root) return;
+  const char *f = g_adv_folder;
+  adv_t *a = adv_of(f);
+  if (!a) return;
+  if (strcmp(g_counts_folder, f)) {
+    g_counts_ok = tj_mod_class_counts(H->game_dir, f, g_counts) == 0;
+    snprintf(g_counts_folder, sizeof g_counts_folder, "%s", f);
+  }
+  char t[256], name[128];
+  if (!tj_mod_name(H->game_dir, f, name, sizeof name)) snprintf(name, sizeof name, "%s", f);
+  snprintf(t, sizeof t, "ADVANCED - %s", name);
+  for (char *p = t; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32;
+  adv_text(root, "tdfmm_adv_title", t);
+  void *pc = adv_combo(root, "tdfmm_adv_preset");
+  if (pc) combo_select((uint8_t *)pc, (size_t)preset_index(f));
+  for (int r = 0; r <= TJ_CLASSES; r++) {
+    char n[64];
+    if (r < TJ_CLASSES) { snprintf(n, sizeof n, "tdfmm_adv_label_%d", r); adv_text(root, n, tj_class_name(r)); }
+    if (g_counts_ok && g_counts[r]) snprintf(t, sizeof t, "%d", g_counts[r]); else snprintf(t, sizeof t, "-");
+    snprintf(n, sizeof n, "tdfmm_adv_files_%d", r);
+    adv_text(root, n, t);
+    if (r == TJ_CLASSES) break;
+    int m[TJ_MODES], k = tj_class_modes(r, m, TJ_MODES), cur = adv_class_mode(f, r);
+    snprintf(n, sizeof n, "tdfmm_adv_class_%d", r);
+    void *c = adv_combo(root, n);
+    if (c) for (int j = 0; j < k; j++) if (m[j] == cur) combo_select((uint8_t *)c, (size_t)j);
+    snprintf(n, sizeof n, "tdfmm_adv_note_%d", r);
+    adv_text(root, n, cur >= 0 && cur < TJ_MODES ? (!strcmp(tj_class_id(r), "levels") ? LEVEL_NOTES[cur] : NOTES[cur]) : "");
+  }
+  check_set((uint8_t *)adv_w(root, "tdfmm_adv_remove"), a->rm != 0);
+  for (int k = 0; k < TJ_RUN; k++) {
+    char n[48];
+    snprintf(n, sizeof n, "tdfmm_adv_run_%d", k);
+    check_set((uint8_t *)adv_w(root, n), !(a->off & (1 << k)));
+  }
+  /* the checks (📄5.3m §2): what the choices may break */
+  char ck[768] = "";
+  int units = adv_class_mode(f, 2), weapons = adv_class_mode(f, 3), shops = adv_class_mode(f, 5);
+  if (units != 3 && weapons == 3 && g_counts[3]) strcat(ck, "Units on, Weapons off: the mod's units may lose their weapons.\n\n");
+  if (units == 3 && shops != 3 && g_counts[5]) strcat(ck, "Shops on, Units off: shops may offer units that aren't loaded.\n\n");
+  if ((a->off & ((1 << TJ_RUN) - 1)) == (1 << TJ_RUN) - 1) strcat(ck, "No mode ticked: the mod won't run anywhere. Disable it instead.\n\n");
+  if (adv_class_mode(f, 0) == 5 || adv_class_mode(f, 1) == 5)
+    strcat(ck, "Combine is experimental: this mod's units are mixed into the first mod below it that isn't set to Combine (none: as Replace). The merge report lists what came from which mod.\n\n");
+  if (a->rm == 0) strcat(ck, "Removals off: what the mod deletes on purpose comes back. Merged factions over 20 fall back to the top mod's.\n\n");
+  if (!ck[0]) strcat(ck, "No problems found. The merge report lists anything missing after the restart.");
+  adv_text(root, "tdfmm_adv_checks", ck);
+}
+static void on_selection(void *window);
+static void adv_close(void *window, int keep) {
+  void *root = adv_root(window);
+  if (!g_adv_open || !root) return;
+  if (!keep) { adv_t *a = adv_of(g_adv_folder); if (a) *a = g_adv_snap; set_mode(g_adv_folder, g_adv_snap_mode); }
+  g_adv_open = 0;
+  adv_ours(root, 0);
+  adv_game(root, 0);
+  logf_("advanced: menu closed (%s, %s)", g_adv_folder, keep ? "applied" : "put back");
+  on_selection(window);   /* the drop-down, the row's label and the summary as they are now */
+  void *row = selected_row(window);
+  if (row) row_show(row);
+}
+static void adv_open(void *window) {
+  void *root = adv_root(window);
+  if (g_adv_open || !root || !adv_fill(window, root)) return;
+  void *row = selected_row(window);
+  char f[128] = "";
+  if (row) folder_of(*(uint8_t **)((uint8_t *)row + 0x1a0), f, sizeof f);
+  adv_t *a = adv_of(f);
+  if (!has_type(f) || !a) return;
+  snprintf(g_adv_folder, sizeof g_adv_folder, "%s", f);
+  g_adv_snap = *a, g_adv_snap_mode = mode_of(f);
+  g_adv_open = 1;
+  adv_game(root, 1);
+  adv_ours(root, 1);
+  adv_refresh(window);
+  logf_("advanced: menu opened (%s)", f);
+}
+/* the selection changed (or the window opened): the button for typed mods and its summary */
+static void adv_selected(void *window, const char *f) {
+  void *root = adv_root(window);
+  if (!root || g_adv_open) return;
+  void *b = adv_w(root, "tdfmm_adv_button");
+  if (!b) return;
+  int typed = f && f[0] && has_type(f);
+  set_visible(b, typed);
+  static const char *parts[] = {"tdfmm_adv_button_text", "tdfmm_adv_button_sum"};
+  for (int k = 0; k < 2; k++) { void *w = adv_w(root, parts[k]); if (w) set_visible(w, typed); }
+  if (typed) adv_summary(window, f);
+}
+/* a click on one of our buttons (window slot 22): 1 if it was ours */
+static int adv_click(void *window, void *btn, void *back) {
+  void *root = adv_root(window);
+  if (!root || !btn) return 0;
+  if (!g_adv_open) {
+    if (btn == adv_w(root, "tdfmm_adv_button")) { adv_open(window); return 1; }
+    return 0;
+  }
+  if (btn == back) { adv_close(window, 0); return 1; }   /* BACK: leave the menu, not the window */
+  if (btn == adv_w(root, "tdfmm_adv_apply")) { adv_close(window, 1); return 1; }
+  adv_t *a = adv_of(g_adv_folder);
+  if (!a) return 0;
+  if (btn == adv_w(root, "tdfmm_adv_reset")) {
+    adv_keep(g_adv_folder, a);
+    adv_clear(a);
+    { int am = tj_author_mode(H->game_dir, g_adv_folder); set_mode(g_adv_folder, am >= 0 ? am : 2); }
+    logf_("advanced: %s: reset to the mod's defaults", g_adv_folder);
+    adv_refresh(window);
+    return 1;
+  }
+  for (int k = 0; k < TJ_RUN; k++) {
+    char n[48];
+    snprintf(n, sizeof n, "tdfmm_adv_run_%d", k);
+    uint8_t *cb = (uint8_t *)adv_w(root, n);
+    if (!cb || btn != cb) continue;
+    if (!check_ok(cb)) { mismatch("a Run in check button"); return 1; }
+    if (cb[0x26c]) a->off &= ~(1 << k); else a->off |= 1 << k;   /* the game has flipped it already */
+    logf_("advanced: %s: %s in %s", g_adv_folder, cb[0x26c] ? "runs" : "doesn't run", tj_run_name(k));
+    adv_refresh(window);
+    return 1;
+  }
+  uint8_t *rb = (uint8_t *)adv_w(root, "tdfmm_adv_remove");
+  if (btn == rb) {
+    if (!check_ok(rb)) { mismatch("the removals check button"); return 1; }
+    a->rm = rb[0x26c] ? -1 : 0;   /* the game has flipped it already */
+    logf_("advanced: %s: removals %s", g_adv_folder, a->rm == 0 ? "not allowed" : "allowed");
+    adv_refresh(window);
+    return 1;
+  }
+  return 0;
+}
+static void fa_call(fn_impl *self, void *a1, size_t *index) {
+  (void)a1;
+  uintptr_t tag = (uintptr_t)self->window;
+  size_t i = index ? *index : 99;
+  if (g_off || !g_adv_open || !g_adv_folder[0]) return;
+  const char *f = g_adv_folder;
+  adv_t *a = adv_of(f);
+  if (!a) return;
+  if (tag == 1000) {   /* a preset: a load type for every class (Custom: nothing to do) */
+    if (i >= PRESET_N) return;
+    if (i == PRESET_CUSTOM) {
+      if (!adv_back_to_custom(f, a)) logf_("advanced: %s: no custom setup to go back to", f);
+      adv_refresh(g_adv_window);
+      return;
+    }
+    adv_keep(f, a);
+    for (int k = 0; k < TJ_CLASSES; k++) a->cls[k] = -1;
+    a->preset = -1;
+    if (i == 0) { int am = tj_author_mode(H->game_dir, f); set_mode(f, am >= 0 ? am : 2); }   /* Mod default */
+    else if (i == 3) a->preset = 1;                                                            /* Add new content */
+    else if (i == PRESET_COMBINE) a->preset = 3;                                               /* Combine (experimental) */
+    else set_mode(f, i == 1 ? 0 : i == 2 ? 1 : 2);                                             /* Merge, Add only, Replace */
+    logf_("advanced: %s: preset %s", f, PRESET_NAMES[i]);
+  } else if (tag >= 1100 && tag < 1100 + TJ_CLASSES) {
+    int r = (int)(tag - 1100), m[TJ_MODES], k = tj_class_modes(r, m, TJ_MODES);
+    if ((int)i >= k) return;
+    a->cls[r] = m[i];
+    logf_("advanced: %s: %s = %s", f, tj_class_name(r), CLASS_MODES[m[i]]);
+  } else return;
+  adv_refresh(g_adv_window);
 }
 
 static int g_said_no_combo;
@@ -299,9 +741,9 @@ static void on_selection(void *window) {
   uint8_t *clist = *(uint8_t **)(c + 0x1b0);
   if (clist && !is_obj(clist, 0x1d0)) { mismatch("the drop-down's list"); return; }
   if (clist && *(size_t *)(clist + 0x1c8) == 0) {  /* a new window: fill the drop-down and connect once */
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < MAIN_N; i++) {
       msvc_string t;
-      sso(&t, MODES[i]);
+      sso(&t, MAIN_NAMES[i]);
       ((combo_add_fn)(G + RVA_COMBO_ADD))(combo, &t);
     }
     struct { fn_impl impl; uint8_t pad[0x38 - sizeof(fn_impl)]; fn_impl *ptr; } fn;
@@ -317,9 +759,9 @@ static void on_selection(void *window) {
   if (row) folder_of(*(uint8_t **)((uint8_t *)row + 0x1a0), f, sizeof f);
   if (!f[0]) return;
   set_visible(combo, has_type(f));
+  adv_selected(window, f);
   if (!has_type(f)) return;
-  combo_select(c, (size_t)mode_of(f));
-  logf_("drop-downs: selected %s: drop-down shows %s", f, MODES[mode_of(f)]);
+  combo_show(c, main_index(f), MAIN_N);
 }
 
 /* ---- the window */
@@ -342,7 +784,7 @@ static int types_changed(uint8_t *w, char *first, size_t n) {
     char f[128];
     folder_of(*r, f, sizeof f);
     int i = f[0] ? find_mode(f) : -1;
-    if (i >= 0 && g_modes[i].mode != g_modes[i].open_mode) { if (!k++) snprintf(first, n, "%s", f); }
+    if (i >= 0 && (g_modes[i].mode != g_modes[i].open_mode || adv_differs(&g_modes[i].adv, &g_modes[i].open_adv))) { if (!k++) snprintf(first, n, "%s", f); }
   }
   return k;
 }
@@ -356,6 +798,7 @@ static wslot_fn g_ask;  /* the dialog's answer handler (hooked below), NULL if n
 static uintptr_t hook_wclick(void *self, void *a, void *b, void *c) {
   uint8_t *w = (uint8_t *)self;
   char f[128] = "";
+  if (!g_off && self == g_window && a && adv_click(self, a, *(void **)(w + OFF_BACK))) return 0;   /* ours, not passed on */
   if (g_off || self != g_window || !a || a != *(void **)(w + OFF_BACK)) return g_wclick(self, a, b, c);
   int k = types_changed(w, f, sizeof f), g = game_changes(w);
   if (!k && !g) {   /* nothing to restart for: the window closes; keep the picks (e.g. disabled mods') */
@@ -389,11 +832,36 @@ static uintptr_t hook_ask(void *self, void *a, void *b, void *c) {
   return g_ask(self, a, b, c);
 }
 
+/* ADVANCED is a button of our own: the game's window constructor hands each of its buttons the window as a listener
+   (0x2e9810: button+0xb0 -> a vector of listeners at +8..+0x10; only when button+0x5c is set), and a click goes to each
+   listener's slot 22, where hook_wclick sees it. A button from the layout file has no listener until we add one. */
+static void adv_wire1(void *window, void *root, const char *name) {
+  uint8_t *btn = (uint8_t *)adv_w(root, name);
+  if (!btn) { logf_("drop-downs: MODS window %p: no %s in its layout", window, name); return; }
+  if (!btn[0x5c]) { logf_("drop-downs: MODS window %p: %s takes no listeners (+0x5c is 0)", window, name); return; }
+  uint8_t *ls = *(uint8_t **)(btn + 0xb0);
+  if (!ls) { logf_("drop-downs: MODS window %p: %s has no listener list", window, name); return; }
+  void **b = *(void ***)(ls + 8), **e = *(void ***)(ls + 0x10);
+  for (void **p = b; b && p < e; p++) if (*p == window) return;   /* already wired */
+  ((add_listener_fn)(G + RVA_ADD_LISTENER))(btn, window);
+}
+static void adv_wire(void *window) {
+  void *root = adv_root(window);
+  if (!root) return;
+  static const char *names[] = {"tdfmm_adv_button", "tdfmm_adv_apply", "tdfmm_adv_reset", "tdfmm_adv_remove",
+                                "tdfmm_adv_run_0", "tdfmm_adv_run_1", "tdfmm_adv_run_2", "tdfmm_adv_run_3"};
+  for (size_t k = 0; k < sizeof names / sizeof *names; k++) adv_wire1(window, root, names[k]);
+  logf_("drop-downs: MODS window %p: ADVANCED buttons wired", window);
+}
+
 /* the MODS window opened (its list built): a pick not saved when the last window went away is dropped, and the
    types now are what a restart is measured against */
 static void window_opened(void *window) {
   if (g_window == window) return;
   g_window = window, g_asking = 0;
+  g_adv_open = 0, g_adv_filled = 0, g_adv_window = NULL, g_adv_folder[0] = 0;
+  { void *root = adv_root(window); if (root && adv_w(root, "tdfmm_adv_button")) adv_ours(root, 0); }
+  adv_wire(window);
   int nd = types_discard();
   if (nd) logf_("drop-downs: %d load type%s not saved last time put back", nd, nd == 1 ? "" : "s");
   types_opened();
@@ -505,11 +973,12 @@ int ui_start(const tdfmm_host *host) {
   RVA_ROW_UPDATE = a.row_update, RVA_CALLSITE = a.row_callsite, RVA_FIND_CHILD = a.find_child, RVA_COMBO_ADD = a.combo_add;
   RVA_LIST_SELECT = a.list_select, RVA_LIST_TEXT = a.list_text, RVA_EDIT_SETTEXT = a.edit_settext;
   RVA_COMBO_CONNECT = a.combo_connect, RVA_COMBO_VTABLE = a.combo_vt, RVA_SET_TEXT = a.set_text, RVA_ROW_VTABLE = a.row_vt;
+  RVA_ADD_LISTENER = a.add_listener, RVA_BUTTON_REDRAW = a.button_redraw;
   RVA_SEL_FUNCTOR_VT = a.sel_functor_vt, RVA_SEL_CALL = a.sel_call, RVA_RESTORE_SEL = a.restore_sel;
   RVA_RESTORE_CALLSITE = a.restore_callsite, RVA_WIN_CLICK = a.win_click, RVA_ASK_VTABLE = a.ask_vtable;
   RVA_ASK_CALL = a.ask_call, RVA_WINDOW_VTABLE = a.window_vt;
   OFF_BACK = a.back_off, OFF_RECS = a.rec_vec_off, OFF_ENABLED = a.rec_enabled_off, OFF_INDEX = a.rec_index_off, CLICK_SLOT = a.click_slot;
-  logf_("drop-downs: game.dll build %u: all %d addresses and offsets found in %llu ms", pe_timestamp(G), 25, (unsigned long long)(GetTickCount64() - t0));
+  logf_("drop-downs: game.dll build %u: all %d addresses and offsets found in %llu ms", pe_timestamp(G), 27, (unsigned long long)(GetTickCount64() - t0));
   {   /* the manager's own folder: the last part of its mod folder */
     char m[512];
     WideCharToMultiByte(CP_UTF8, 0, host->mod_dir, -1, m, sizeof m, NULL, NULL);

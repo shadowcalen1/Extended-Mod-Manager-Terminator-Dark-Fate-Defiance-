@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 typedef struct {
-  uint32_t find_child, combo_add, list_select, list_text, edit_settext, combo_connect, set_text;
+  uint32_t find_child, combo_add, list_select, list_text, edit_settext, combo_connect, set_text, add_listener, button_redraw;
   uint32_t row_update, row_callsite, restore_sel, restore_callsite, sel_call, sel_functor_vt;
   uint32_t win_click, ask_call, ask_vtable;
   uint32_t window_vt, combo_vt, row_vt;

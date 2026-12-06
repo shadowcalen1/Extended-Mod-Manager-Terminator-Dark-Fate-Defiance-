@@ -22,6 +22,8 @@ TARGETS = [  # name, rva in 1.09.1231 (build 1795601337), what it is
     ('COMBO_CONNECT', ('call', 0x317640, 0x3176a3), 'signal.connect(&connection, &std::function, tracker): the call at +0x63 of 0x317640 (connect itself has identical twins)'),
     ('SET_TEXT', 0x2e1900, 'text.setText(const std::string &)'),
     ('RESTORE_SEL', 0xa3b60, 'the list rebuild restores the selection; its one call site is hooked'),
+    ('BUTTON_REDRAW', 0x2c4880, 'button: redraw after its check state (+0x26c) changed (the not-hovered look)'),
+    ('ADD_LISTENER', 0x2e9810, 'button.addListener(GuiWidget *window): the window\'s slot 22 gets its clicks'),
 ]
 MARGIN = 8
 

@@ -348,3 +348,1246 @@ tdfmm_load_type	combobox	 1102, 797, 1494, 833
 					color	0xff9FC0C0
 					hl_color	0xffF0FCFF
 					thumb_color	0xffF0FCFF
+tdfmm_adv_button	button	 1102, 841, 1494, 889				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 8 indent_bottom 8
+					indent_lr	indent_left 8 indent_right 8
+					is_interactable	true
+					image_normal	main\button_generic_n.dds
+					image_selected	main\button_generic_o.dds
+					image_pressed	main\button_generic_p.dds
+					image_disabled	main\button_generic_off.dds
+					mode	normal
+tdfmm_adv_button_text	text	 1116, 841, 1300, 889				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_button_sum	text	 1290, 841, 1482, 889				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	right|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xffE0A43A
+tdfmm_adv_title	text	 80, 60, 1843, 96				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	hcenter|vcenter
+					font	uav_18_o.fnt
+					single_line	true
+					color	0x809CA4AA
+tdfmm_adv_frame_l_bg	widget	 84, 120, 1186, 946				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+					image	frames_new\frame_grey_black_40op.dds
+tdfmm_adv_frame_l	widget	 80, 116, 1190, 950				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 4 indent_bottom 4
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					image	encyclopedia\frame_1.dds
+tdfmm_adv_frame_r_bg	widget	 1210, 120, 1836, 946				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	false
+					image	frames_new\frame_grey_black_40op.dds
+tdfmm_adv_frame_r	widget	 1206, 116, 1840, 950				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 4 indent_bottom 4
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					image	encyclopedia\frame_1.dds
+tdfmm_adv_preset_label	text	 100, 128, 390, 166				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_16_o.fnt
+					single_line	true
+					color	0x999CA4AA
+tdfmm_adv_preset	combobox	 400, 130, 680, 164				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_preset_hint	text	 700, 122, 1176, 172				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x999CA4AA
+tdfmm_adv_head_0	text	 100, 176, 300, 200				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_16_o.fnt
+					single_line	true
+					color	0x999CA4AA
+tdfmm_adv_head_1	text	 310, 176, 390, 200				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_16_o.fnt
+					single_line	true
+					color	0x999CA4AA
+tdfmm_adv_head_2	text	 400, 176, 680, 200				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_16_o.fnt
+					single_line	true
+					color	0x999CA4AA
+tdfmm_adv_head_3	text	 700, 176, 1176, 200				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_16_o.fnt
+					single_line	true
+					color	0x999CA4AA
+tdfmm_adv_label_0	text	 100, 206, 300, 250				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_0	text	 310, 206, 390, 250				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_0	combobox	 400, 210, 680, 246				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_0	text	 700, 206, 1176, 250				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_1	text	 100, 260, 300, 304				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_1	text	 310, 260, 390, 304				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_1	combobox	 400, 264, 680, 300				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_1	text	 700, 260, 1176, 304				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_2	text	 100, 314, 300, 358				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_2	text	 310, 314, 390, 358				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_2	combobox	 400, 318, 680, 354				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_2	text	 700, 314, 1176, 358				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_3	text	 100, 368, 300, 412				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_3	text	 310, 368, 390, 412				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_3	combobox	 400, 372, 680, 408				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_3	text	 700, 368, 1176, 412				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_4	text	 100, 422, 300, 466				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_4	text	 310, 422, 390, 466				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_4	combobox	 400, 426, 680, 462				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_4	text	 700, 422, 1176, 466				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_5	text	 100, 476, 300, 520				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_5	text	 310, 476, 390, 520				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_5	combobox	 400, 480, 680, 516				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_5	text	 700, 476, 1176, 520				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_6	text	 100, 530, 300, 574				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_6	text	 310, 530, 390, 574				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_6	combobox	 400, 534, 680, 570				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_6	text	 700, 530, 1176, 574				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_7	text	 100, 584, 300, 628				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_7	text	 310, 584, 390, 628				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_7	combobox	 400, 588, 680, 624				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_7	text	 700, 584, 1176, 628				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_8	text	 100, 638, 300, 682				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_8	text	 310, 638, 390, 682				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_8	combobox	 400, 642, 680, 678				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_8	text	 700, 638, 1176, 682				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_9	text	 100, 692, 300, 736				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_9	text	 310, 692, 390, 736				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_9	combobox	 400, 696, 680, 732				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_9	text	 700, 692, 1176, 736				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_10	text	 100, 746, 300, 790				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_10	text	 310, 746, 390, 790				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_10	combobox	 400, 750, 680, 786				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_10	text	 700, 746, 1176, 790				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_11	text	 100, 800, 300, 844				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_11	text	 310, 800, 390, 844				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_class_11	combobox	 400, 804, 680, 840				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					align	hcenter|vcenter
+					edit_client_pic	mainmenu\button_list_background.dds
+					list_client_pic	mainoptions\list_background_normal.dds
+					highlight_pic	mainoptions\list_background_over.dds
+					select_pic	mainoptions\list_background_pressed.dds
+					selector_pic	mainoptions\slider_vertical_button_4px_n.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					arrow_select	ui\over
+					arrow_click	ui\click3
+					item_click	ui\click
+					item_height	0
+					font	orbitron_16_o.fnt
+					hl_font	orbitron_bold_18_o.fnt
+					color	0xff9FC0C0
+					hl_color	0xffF0FCFF
+					thumb_color	0xffF0FCFF
+tdfmm_adv_note_11	text	 700, 800, 1176, 844				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_label_12	text	 100, 854, 300, 898				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_files_12	text	 310, 854, 390, 898				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_fixed_12	text	 400, 854, 680, 898				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_note_12	text	 700, 854, 1176, 898				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0xff9FC0C0
+tdfmm_adv_run_head	text	 1222, 124, 1824, 152				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_16_o.fnt
+					single_line	true
+					color	0x999CA4AA
+tdfmm_adv_run_label_0	text	 1222, 158, 1370, 194				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_run_0	button	 1376, 158, 1602, 194				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainoptions\checker_off.dds
+					image_selected	mainoptions\checker_off_o.dds
+					image_pressed	mainoptions\checker_on.dds
+					image_pressed_sel	mainoptions\checker_on_o.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					mode	check
+tdfmm_adv_run_label_1	text	 1222, 198, 1370, 234				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_run_1	button	 1376, 198, 1602, 234				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainoptions\checker_off.dds
+					image_selected	mainoptions\checker_off_o.dds
+					image_pressed	mainoptions\checker_on.dds
+					image_pressed_sel	mainoptions\checker_on_o.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					mode	check
+tdfmm_adv_run_label_2	text	 1222, 238, 1370, 274				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_run_2	button	 1376, 238, 1602, 274				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainoptions\checker_off.dds
+					image_selected	mainoptions\checker_off_o.dds
+					image_pressed	mainoptions\checker_on.dds
+					image_pressed_sel	mainoptions\checker_on_o.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					mode	check
+tdfmm_adv_run_label_3	text	 1222, 278, 1370, 314				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_run_3	button	 1376, 278, 1602, 314				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainoptions\checker_off.dds
+					image_selected	mainoptions\checker_off_o.dds
+					image_pressed	mainoptions\checker_on.dds
+					image_pressed_sel	mainoptions\checker_on_o.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					mode	check
+tdfmm_adv_run_note	text	 1618, 158, 1824, 314				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	false
+					color	0x999CA4AA
+tdfmm_adv_remove_label	text	 1222, 330, 1824, 358				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_16_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_remove	button	 1376, 366, 1602, 402				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 0 indent_right 0
+					is_interactable	true
+					image_normal	mainoptions\checker_off.dds
+					image_selected	mainoptions\checker_off_o.dds
+					image_pressed	mainoptions\checker_on.dds
+					image_pressed_sel	mainoptions\checker_on_o.dds
+					sound_selected	ui\over.wav
+					sound_pressed	ui\click3.wav
+					mode	check
+tdfmm_adv_remove_note	text	 1222, 408, 1824, 470				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|top
+					font	DINPro_normal_18.fnt
+					single_line	false
+					color	0x999CA4AA
+tdfmm_adv_checks_head	text	 1222, 482, 1824, 508				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_16_o.fnt
+					single_line	true
+					color	0x999CA4AA
+tdfmm_adv_checks	text	 1222, 512, 1824, 650				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|top
+					font	DINPro_normal_18.fnt
+					single_line	false
+					color	0xffE0A43A
+tdfmm_adv_types_head	text	 1222, 662, 1824, 688				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	orbitron_16_o.fnt
+					single_line	true
+					color	0x999CA4AA
+tdfmm_adv_types	text	 1222, 692, 1824, 940				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|top
+					font	DINPro_normal_18.fnt
+					single_line	false
+					color	0xff9FC0C0
+tdfmm_adv_hint	text	 84, 958, 1000, 1006				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	left|vcenter
+					font	DINPro_normal_18.fnt
+					single_line	true
+					color	0x999CA4AA
+tdfmm_adv_reset	button	 1306, 958, 1590, 1006				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 8 indent_bottom 8
+					indent_lr	indent_left 8 indent_right 8
+					is_interactable	true
+					image_normal	main\button_generic_n.dds
+					image_selected	main\button_generic_o.dds
+					image_pressed	main\button_generic_p.dds
+					image_disabled	main\button_generic_off.dds
+					mode	normal
+tdfmm_adv_reset_text	text	 1306, 958, 1590, 1006				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	hcenter|vcenter
+					font	orbitron_16_o.fnt
+					single_line	true
+					color	0xffB4D9D9
+tdfmm_adv_apply	button	 1606, 958, 1840, 1006				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 8 indent_bottom 8
+					indent_lr	indent_left 8 indent_right 8
+					is_interactable	true
+					image_normal	main\button_generic_n.dds
+					image_selected	main\button_generic_o.dds
+					image_pressed	main\button_generic_p.dds
+					image_disabled	main\button_generic_off.dds
+					mode	normal
+tdfmm_adv_apply_text	text	 1606, 958, 1840, 1006				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	hcenter|vcenter
+					font	orbitron_18_o.fnt
+					single_line	true
+					color	0xffB4D9D9

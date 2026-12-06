@@ -18,7 +18,7 @@
 #include "../engine/src/tdfd_ids.h"
 #include PROXY_NAMES_H
 
-#define LOADER_VERSION L"0.2.0"
+#define LOADER_VERSION L"0.3.0"
 #define PROXY_WNAME L"dbghelp"
 #define TITLE L"TDFD Extended Mod Manager"
 __attribute__((used)) static const char MARKER[] = "TDFMM_LOADER dbghelp proxy (mod manager loader, doc 5.3d)";

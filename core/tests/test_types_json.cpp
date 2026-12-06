@@ -47,6 +47,53 @@ int main() {
   char buf[64];
   assert(tj_folders(W((d / "mods.json").string()).c_str(), buf, sizeof buf) == 2 && !strcmp(buf, "m1") && !strcmp(buf + 3, "m2") && !buf[6]);
   fs::remove_all(d);
+  // ---- the advanced mode: classes, presets, allow_remove saved beside the load type and read back
+  {
+    auto tj2 = d / "adv.json";
+    std::string g = "{\n    \"Some Mod\": {\n        \"mode\": \"merge\",\n        \"files\": { \"a/*.xml\": \"replace\" }\n    }\n}\n";
+    write_file(tj2, g);
+    int cls[TJ_CLASSES];
+    for (int i = 0; i < TJ_CLASSES; i++) cls[i] = -1;
+    cls[7] = 3;   // icons off
+    tj_custom cu;
+    cu.has = 1, cu.preset = -1, cu.mode = 0;
+    for (int i = 0; i < TJ_CLASSES; i++) cu.classes[i] = -1;
+    cu.classes[0] = 2;   // campaign replace, kept for Custom
+    assert(tj_save_adv(W(tj2.string()).c_str(), "some mod", 1, cls, 0, 4 | 8, &cu) == 1);   // another case: the same entry
+    std::string t = rd(tj2);
+    assert(t.find("\"preset\": \"new_content_only\"") != std::string::npos && t.find("\"icons\": \"off\"") != std::string::npos);
+    assert(t.find("\"custom\"") != std::string::npos && t.find("\"campaign\": \"replace\"") != std::string::npos);
+    assert(t.find("\"off_in\"") != std::string::npos && t.find("\"legion\"") != std::string::npos && t.find("\"canada\"") != std::string::npos);
+    assert(t.find("\"allow_remove\": false") != std::string::npos && t.find("\"files\"") != std::string::npos && t.find("some mod") == std::string::npos);
+    static std::string seen;
+    auto f = [](void *, const char *folder, int preset, const int *c, int rm, int off, const tj_custom *k) {
+      seen = std::string(folder) + ":" + std::to_string(preset) + ":" + std::to_string(c[7]) + ":" + std::to_string(rm) + ":" + std::to_string(off) +
+             ":" + std::to_string(k->has) + std::to_string(k->mode) + std::to_string(k->classes[0]);
+    };
+    assert(tj_load_adv(W(tj2.string()).c_str(), f, nullptr) == 1 && seen == "Some Mod:1:3:0:12:102");
+    assert(tj_save_adv(W(tj2.string()).c_str(), "Some Mod", -1, nullptr, -1, 0, nullptr) == 1);   // all unset: keys removed
+    t = rd(tj2);
+    assert(t.find("preset") == std::string::npos && t.find("classes") == std::string::npos && t.find("allow_remove") == std::string::npos && t.find("\"mode\": \"merge\"") != std::string::npos);
+    // the classes and what they take
+    assert(!strcmp(tj_class_id(0), "campaign") && !strcmp(tj_class_name(4), "Squad levels"));
+    int m[TJ_MODES];
+    assert(tj_class_modes(0, m, TJ_MODES) == 3 && m[0] == 2 && m[1] == 3 && m[2] == 5);   // campaign: Replace, Off
+    assert(tj_class_modes(5, m, TJ_MODES) == 4 && m[1] == 4);                  // shops: Merge, Add new items, ...
+    assert(tj_effective(0, -1, 0) == 2);   // campaign on a Merge mod: Replace
+    assert(tj_effective(2, 1, 0) == 1);    // units, Add new content only: Add only
+    assert(tj_effective(5, 1, 0) == 4);    // shops, Add new content only: Add new items
+    assert(tj_effective(7, 1, 0) == 3);    // icons, Add new content only: Off
+    // a mod's files by class
+    fs::create_directories(d / "game" / "mods" / "classy" / "basis" / "textures" / "ui" / "pictures");
+    fs::create_directories(d / "game" / "mods" / "classy" / "dlc" / "Resistance" / "basis" / "spawns");
+    write_file(d / "game" / "mods" / "classy" / "basis" / "textures" / "ui" / "pictures" / "x.dds", "x");
+    write_file(d / "game" / "mods" / "classy" / "dlc" / "Resistance" / "basis" / "spawns" / "m.swt", "x");
+    write_file(d / "game" / "mods" / "classy" / "mod.json", "{}");
+    write_file(d / "game" / "mods" / "classy" / "basis" / "plugin_data.xyz", "x");   // a type the game doesn't have
+    int counts[TJ_CLASSES + 1];
+    assert(tj_mod_class_counts(W((d / "game").string()).c_str(), "classy", counts) == 0 && counts[7] == 1 && counts[0] == 1 && counts[2] == 0);
+    assert(counts[TJ_CLASSES] == 1);   // Others
+  }
   printf("types_json: all checks passed\n");
   return 0;
 }

@@ -14,15 +14,33 @@ namespace tdfmm {
 // Steam's Workshop folder for this game, from the game folder (<library>\steamapps\common\<game>); GOG: doesn't exist
 inline fs::path workshop_dir(const fs::path &game) { return game.parent_path().parent_path() / "workshop" / "content" / TDFD_STEAM_APPID; }
 
-// a mod's load type (📄5.3f); spelled "merge", "append", "replace" in tdfmm.json and mod.json
-enum class Mode { Merge, Append, Replace };
-inline const char *mode_name(Mode m) { return m == Mode::Append ? "append" : m == Mode::Replace ? "replace" : "merge"; }
+// a mod's load type (📄5.3f); spelled "merge", "append", "replace" in tdfmm.json and mod.json; per class (0.3,
+// 📄5.3m) also "off" (the mod's files of that class aren't used) and "add_new" (Add new items: shops take the mod's new
+// content into their lists, nothing else changes)
+// Combine (experimental, 📄5.3m §5): campaign scripts and maps only; the units a trigger spawns, and a map's placed
+// units, taken in equal shares from every mod set to Combine
+enum class Mode { Merge, Append, Replace, Off, AddNew, Combine };
+inline const char *mode_name(Mode m) {
+  switch (m) {
+    case Mode::Append: return "append";
+    case Mode::Replace: return "replace";
+    case Mode::Off: return "off";
+    case Mode::AddNew: return "add_new";
+    case Mode::Combine: return "combine";
+    default: return "merge";
+  }
+}
 inline bool parse_mode(const std::string &s, Mode &out) {   // false for anything else (the caller keeps its default)
   if (s == "merge") return out = Mode::Merge, true;
   if (s == "append") return out = Mode::Append, true;
   if (s == "replace") return out = Mode::Replace, true;
+  if (s == "off") return out = Mode::Off, true;
+  if (s == "add_new") return out = Mode::AddNew, true;
+  if (s == "combine") return out = Mode::Combine, true;
   return false;
 }
+// a mode that only adds to what's there (Add only, Add new items)
+inline bool adds_only(Mode m) { return m == Mode::Append || m == Mode::AddNew; }
 
 inline fs::path u8p(const std::string &s) {
 #if defined(_WIN32)

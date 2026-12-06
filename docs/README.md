@@ -31,8 +31,17 @@ The manager keeps itself at the top of the MODS list. That's needed: its merged 
   - **Merge**: the mod's changes to tables, scripts and text are merged with everyone else's, so two mods that change
     the same file can both apply.
   - **Add only**: the mod only adds new things (new units, new strings); its changes to existing ones are ignored.
+  - **Add new content**: only the mod's new units, weapons and text, and its new squads, vehicles and items are put
+    into the existing shops; everything else from it is left out.
+  - **Custom**: shown when you've set the mod up in ADVANCED; picks your own setup again.
   Every mod starts as Replace (unless its author chose another type), so the game behaves as usual until you turn
   merging on for a mod. If something breaks after that, the mods you changed are where to look.
+- **ADVANCED** in MODS opens a menu for the selected mod: a load type per part of the mod (units,
+  weapons, shops, campaign, maps, text, icons, factions and more), presets to start from, the game modes it runs in
+  (main game, Uprising, Legion, Canada), and whether its full copies of files may remove what they leave out. APPLY
+  saves, RESET TO MOD DEFAULTS goes back to the author's setup, BACK leaves without saving.
+- **Combine** (experimental, campaign and maps): the mod's mission spawns and placed units are mixed into the mod below
+  it, an equal share from each, the same units only once.
 - Changing an enabled mod's type asks to restart when you press BACK: the merge runs at the game's start.
 - **Status**: select *TDFD Extended Mod Manager* in MODS. Its description shows what the last start merged, any
   conflicts, and where the full report is.
@@ -40,7 +49,8 @@ The manager keeps itself at the top of the MODS list. That's needed: its merged 
 ## When something goes wrong
 
 - **Full report:** `Documents\My Games\Terminator Dark Fate\logs\tdfmm_merge_report.txt` (what was merged, which mod
-  won each conflict). **Log:** `tdfmm_loader.log` in the same folder.
+  won each conflict). Its *Reference check* lists what the game will look for and not find (a squad's slot, a shop
+  entry, a vehicle's module or gun mount, a gun's ammunition). **Log:** `tdfmm_loader.log` in the same folder.
 - **Bug reports:** run `tdfmm_setup.exe` and click **Collect logs for a bug report**. It puts one zip on your desktop
   with the logs, your mods list and settings; attach that to the issue.
 - **Safe mode:** hold **Shift** while the game starts: no mod code runs this session, the manager's own included (the files it merged at the last start still apply).

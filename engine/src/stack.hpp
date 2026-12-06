@@ -60,9 +60,20 @@ struct Mod {
   Json tdfmm;          // mod.json "tdfmm" block
   Json user;           // tdfmm.json override for this folder
   Mode default_mode = Mode::Replace;   // with no player or author setting (Options::default_mode)
+  bool class_rules = true;             // Options::class_rules
   std::map<std::string, ModFile> base;                       // basis\ and localization layers (loc wins on a clash)
   std::map<std::string, std::map<std::string, ModFile>> dlc;  // dlc\<D>\basis\ and dlc\<D>\localization\<lang>\basis_<lang>\, by lower-case DLC name
   Mode mode_for(const std::string &key) const;
+  // the mod's load type before the per-class rules (its "mode", or the default)
+  Mode base_mode() const;
+  // "Allow mod to remove content" (📄5.3m §2): a full copy's removals apply; on unless the player or author says false
+  bool allow_remove() const;
+  // Run in (📄5.3m §3): the game modes the mod runs in. "off_in" (player first, then author) lists the modes it
+  // doesn't: "base" (the main campaign and skirmish) or a DLC folder name (resistance = Uprising, legion, canada),
+  // any case. A mode left out runs. dlc "" = base mode.
+  bool runs_in(const std::string &dlc) const;
+  // the load type of `key` in a mode's view: Off where the mod doesn't run
+  Mode mode_in(const std::string &key, const std::string &dlc) const { return runs_in(dlc) ? mode_for(key) : Mode::Off; }
 };
 
 // enabled mods from mods.json, TOP FIRST (as listed); the composite and the manager's own entry are left out

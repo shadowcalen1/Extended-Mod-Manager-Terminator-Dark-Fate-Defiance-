@@ -2,6 +2,7 @@
 // as byte spans; merge by sheet name, row key (first column) and column header; write back with only the
 // changed rows re-emitted (📄5.3f)
 #pragma once
+#include <set>
 #include <map>
 #include <unordered_map>
 #include <string>
@@ -73,8 +74,15 @@ struct MergeStats {
 
 // apply one mod's table M onto the result R. H: every vanilla version, oldest first (may be empty).
 // mode: merge | append. Conflicts and notes are appended to `lines`.
+// options beyond the load type (0.3, 📄5.3m): the mod's "Allow mod to remove content", and for Add new items the
+// names of new content (rows the game doesn't have in any table), which shop lists may take
+struct MergeOpts {
+  bool allow_remove = true;
+  const std::set<std::string> *new_content = nullptr;
+};
+
 MergeStats merge_table(XBook &R, const XBook &M, const std::vector<const XBook *> &H, Mode mode,
-                       const std::string &who, std::vector<std::string> &lines);
+                       const std::string &who, std::vector<std::string> &lines, const MergeOpts &opt = MergeOpts());
 
 // testing aid: mark every row dirty so the writer rebuilds them all
 void dirty_all(XBook &b);

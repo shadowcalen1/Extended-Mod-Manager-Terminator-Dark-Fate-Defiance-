@@ -36,6 +36,6 @@ struct SDoc {
 bool is_swt(const std::string &key, const std::string &text);
 
 MergeStats merge_swt(SDoc &R, const SDoc &M, const std::vector<const SDoc *> &H, Mode mode,
-                     const std::string &who, std::vector<std::string> &lines);
+                     const std::string &who, std::vector<std::string> &lines, bool allow_remove = true);
 
 }  // namespace tdfmm

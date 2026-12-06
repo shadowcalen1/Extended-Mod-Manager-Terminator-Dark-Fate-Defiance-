@@ -340,8 +340,51 @@ static bool truthy(const std::string &v) {
   return !t.empty() && t != "0" && t != "false" && t != "no";
 }
 
+// Add new items: a list cell ("a:3,b,c:2") takes the mod's items that are new content and not in it yet
+static std::vector<std::string> list_items(const std::string &v) {
+  std::vector<std::string> out;
+  size_t a = 0;
+  while (a <= v.size()) {
+    size_t b = v.find(',', a);
+    std::string it = trim(v.substr(a, b == std::string::npos ? std::string::npos : b - a));
+    if (!it.empty()) out.push_back(it);
+    if (b == std::string::npos) break;
+    a = b + 1;
+  }
+  return out;
+}
+static std::string item_name(const std::string &it) { return trim(it.substr(0, it.find(':'))); }
+// The content one list entry names, lower case: "a;b@preset:2" is a pick from a and b (b with a loadout), 2 of them
+static bool item_is_new(const std::string &it, const std::set<std::string> &nc) {
+  std::string n = item_name(it);
+  size_t a = 0;
+  while (a <= n.size()) {
+    size_t b = n.find(';', a);
+    std::string alt = n.substr(a, b == std::string::npos ? std::string::npos : b - a);
+    if (nc.count(lower(trim(alt.substr(0, alt.find('@')))))) return true;
+    if (b == std::string::npos) break;
+    a = b + 1;
+  }
+  return false;
+}
+static std::string xml_text(const std::string &s) {
+  std::string o;
+  for (char c : s) o += c == '&' ? "&amp;" : c == '<' ? "&lt;" : c == '>' ? "&gt;" : std::string(1, c);
+  return o;
+}
+// the cell body with its Data text set to v (false if there is no Data element to set)
+static bool set_cell_text(XCell &c, const std::string &v) {
+  size_t d = c.body.find("Data");
+  if (d == std::string::npos) return false;
+  size_t gt = c.body.find('>', d), end = gt == std::string::npos ? gt : c.body.find("</", gt);
+  if (gt == std::string::npos || end == std::string::npos) return false;
+  c.body = c.body.substr(0, gt + 1) + xml_text(v) + c.body.substr(end);
+  c.value = v;
+  return true;
+}
+
 MergeStats merge_table(XBook &R, const XBook &M, const std::vector<const XBook *> &H, Mode mode,
-                       const std::string &who, std::vector<std::string> &lines) {
+                       const std::string &who, std::vector<std::string> &lines, const MergeOpts &opt) {
   MergeStats st;
   auto ids = style_ids(R);
   std::vector<std::string> ignored_keys;
@@ -351,7 +394,7 @@ MergeStats merge_table(XBook &R, const XBook &M, const std::vector<const XBook *
     bool in_vanilla = false;
     for (auto *h : H) if (h->sheet(ms.name)) in_vanilla = true;
     if (!rs) {
-      if (in_vanilla && mode == Mode::Append) continue;
+      if (in_vanilla && adds_only(mode)) continue;
       R.sheets.push_back(ms);
       R.gaps.insert(R.gaps.end() - 1, R.gaps.size() >= 2 ? R.gaps[R.gaps.size() - 2] : std::string("\n "));
       lines.push_back("  " + who + ": sheet '" + ms.name + "' added");
@@ -401,7 +444,7 @@ MergeStats merge_table(XBook &R, const XBook &M, const std::vector<const XBook *
       std::string anchor = prev_key;
       prev_key = k;
       if (delcol && truthy(mr.value(delcol))) {
-        if (mode == Mode::Append) { st.ignored++; ignored_keys.push_back(k); continue; }
+        if (adds_only(mode) || !opt.allow_remove) { st.ignored++; ignored_keys.push_back(k); continue; }
         int n = 0;
         for (int j = 1; j < (int)rs->rows.size(); j++)
           if (!rs->rows[j].deleted && rs->rows[j].key == k) rs->rows[j].deleted = true, n++;
@@ -469,7 +512,34 @@ MergeStats merge_table(XBook &R, const XBook &M, const std::vector<const XBook *
         std::string mv = mvalue(mc), rv = rr.value(rc);
         if (mv == rv) continue;
         if (!changed(n, mv)) { st.old_vanilla++; continue; }
-        if (mode == Mode::Append) { row_ignored = true; continue; }
+        if (mode == Mode::AddNew && opt.new_content) {   // only new content into the list, nothing else
+          std::vector<std::string> have = list_items(rv), add;
+          std::set<std::string> names;
+          for (auto &x : have) names.insert(lower(item_name(x)));
+          for (auto &x : list_items(mv))
+            if (!names.count(lower(item_name(x))) && item_is_new(x, *opt.new_content)) add.push_back(x), names.insert(lower(item_name(x)));
+          if (add.empty()) { row_ignored = true; continue; }
+          std::string nv = rv;
+          for (auto &x : add) nv += (nv.empty() ? "" : ",") + x;
+          XCell *rcell = nullptr;
+          for (auto &c : rr.cells) if (c.col == rc) rcell = &c;
+          bool ok = false;
+          if (rcell) ok = set_cell_text(*rcell, nv);
+          else if (const XCell *mcell = mr.cell(mc)) {
+            XCell x = *mcell;
+            x.col = rc;
+            x.body = fix_style(x.body, ids);
+            ok = set_cell_text(x, nv);
+            if (ok) rr.cells.push_back(x);
+          }
+          if (!ok) { row_ignored = true; continue; }
+          rr.dirty = row_changed = true;
+          std::string list;
+          for (auto &x : add) list += (list.empty() ? "" : ", ") + item_name(x);
+          lines.push_back("  " + who + ": [" + ms.name + "] '" + k + "' " + n + ": new items added: " + list);
+          continue;
+        }
+        if (adds_only(mode)) { row_ignored = true; continue; }
         // conflict: a lower mod already changed this cell (or added this row)
         std::string vv;
         bool has_v = false;
@@ -498,7 +568,7 @@ MergeStats merge_table(XBook &R, const XBook &M, const std::vector<const XBook *
     // a full copy's removals: vanilla rows and columns it leaves out (Uprising Sandbox drops the `civilian` force
     // from forces.xml and forces_relations.xml; keeping it gave 21 forces and crashed Uprising's first battle, 2 Dec).
     // Only what every vanilla version has, so a copy made before a patch added something doesn't remove it.
-    if (mode == Mode::Merge && !hs.empty()) {
+    if (mode == Mode::Merge && opt.allow_remove && !hs.empty()) {
       std::vector<std::string> stable;
       for (int j = 1; j < (int)vcur->rows.size(); j++) {
         const std::string &k = vcur->rows[j].key;

@@ -2,6 +2,7 @@
 #pragma once
 #include <map>
 #include <memory>
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,18 @@ struct Json {
 
   const Json *get(const std::string &k) const {
     for (auto &kv : o) if (kv.first == k) return &kv.second;
+    return nullptr;
+  }
+  // a key matched without regard to ASCII case: mod folders as keys (Windows folder names; the game's mods.json can
+  // spell one differently from tdfmm.json, 4 Dec)
+  const Json *get_ci(const std::string &k) const {
+    if (auto *v = get(k)) return v;
+    for (auto &kv : o)
+      if (kv.first.size() == k.size() &&
+          std::equal(kv.first.begin(), kv.first.end(), k.begin(), [](char a, char b) {
+            return (a >= 'A' && a <= 'Z' ? a + 32 : a) == (b >= 'A' && b <= 'Z' ? b + 32 : b);
+          }))
+        return &kv.second;
     return nullptr;
   }
   std::string str(const std::string &k, const std::string &def = "") const {

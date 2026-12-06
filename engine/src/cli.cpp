@@ -12,6 +12,7 @@ static const char *USAGE =
     "tdfmm_merge (TDFD Extended Mod Manager, merge engine %s)\n"
     "  build     --game <dir> --user <dir> [--out <dir>] [--lang en] [--workshop <dir>] [--mods-json <file>] [--in-mod-folder]\n"
     "            [--default-mode merge|append|replace]   (default replace)\n"
+    "            [--no-class-rules]   (every class takes every load type: for testing the merges themselves)\n"
     "  manifest  (same options): print what a build would be made from\n"
     "  extract   --game <dir> [--lang en] [--dlc <D>] <path> <out file>   the winning vanilla copy\n"
     "  versions  --game <dir> [--lang en] [--dlc <D>] <path>              every vanilla copy, oldest first\n"
@@ -42,6 +43,7 @@ static bool parse_args(int argc, char **argv, Args &a) {
     else if (k == "--mods-json") { if (!val(v)) return false; a.o.mods_json = u8p(v); }
     else if (k == "--in-mod-folder") a.o.in_mod_folder = true;
     else if (k == "--default-mode") { if (!val(v) || !parse_mode(v, a.o.default_mode)) return false; }
+    else if (k == "--no-class-rules") a.o.class_rules = false;
     else if (k == "--lang") { if (!val(a.o.lang)) return false; }
     else if (k == "--dlc") { if (!val(a.dlc)) return false; }
     else a.pos.push_back(k);

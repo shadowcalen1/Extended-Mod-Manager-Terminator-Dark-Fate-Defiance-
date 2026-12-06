@@ -16,7 +16,7 @@ int ui_start(const tdfmm_host *host);  // ui.c
 
 using namespace tdfmm;
 
-static const char *CORE_VERSION = "0.2.0";
+static const char *CORE_VERSION = "0.3.0";
 static bool g_ui;  // the drop-downs are on (ui_start): their layouts go into the composite
 static const tdfmm_host *H;
 
@@ -42,7 +42,10 @@ static void on_mount(void *) {
     o.workshop = workshop_dir(o.game);
     o.lang = game_language(o.user);
     if (g_ui) {
-      o.edits.push_back({"scripts/ui/ModsManager/ModsManagerWindow.txt", "load-type drop-down 2", edit_mods_manager_window});
+      // the id is in the manifest the composite is checked against: with the core's version in it a new core's layout
+      // is always written (0.3.4 and 0.3.5 changed the layout under an unchanged id: "composite up to date", 5 Dec)
+      o.edits.push_back({"scripts/ui/ModsManager/ModsManagerWindow.txt", std::string("load-type drop-down, advanced menu; core ") + CORE_VERSION,
+                         edit_mods_manager_window});
     }
     std::string err, want, have, status;
     std::error_code ec;
@@ -101,4 +104,4 @@ extern "C" __declspec(dllexport) int tdfmm_plugin_load(const tdfmm_host *host) {
 }
 
 // a marker the test scripts can find with findstr
-extern "C" __attribute__((used)) const char TDFMM_CORE_MARKER[] = "TDFMM_CORE tdfmm_core.dll 0.2.0 (mod manager core, doc 5.3g, 5.3j)";
+extern "C" __attribute__((used)) const char TDFMM_CORE_MARKER[] = "TDFMM_CORE tdfmm_core.dll 0.3.8 (mod manager core, doc 5.3g, 5.3j, 5.3m)";

@@ -1,3 +1,4 @@
+#include "classes.hpp"
 #include "stack.hpp"
 #include <algorithm>
 #include <set>
@@ -117,19 +118,63 @@ std::vector<std::string> Game::all_keys(const std::string &dlc) const {
   return std::vector<std::string>(k.begin(), k.end());
 }
 
-// the player's tdfmm.json entry first, then the author's mod.json block; in each, a matching per-file glob first, then
-// the mod's mode; else the default (Replace: user, 2 Dec). A value that isn't a load type is skipped (it used to be
-// compared as text and read differently by the table and script merges).
+// the player's tdfmm.json entry first, then the author's mod.json block; in each: a matching per-file glob, then the
+// path's class ("classes"), then the preset, then the mod's mode; else the default (Replace: user, 2 Dec). A value that
+// isn't a load type is skipped. A per-file glob is taken as written; anything else is held to what the class can take
+// (📄5.3m §2: campaign scripts and map files aren't merged; user, 3 Dec), else the class's default.
 Mode Mod::mode_for(const std::string &key) const {
+  const ClassDef &c = class_of(key);
+  auto fit = [&](Mode m) {
+    if (!class_rules || class_allows(c, m)) return m;
+    if (m == Mode::AddNew && class_allows(c, Mode::Append)) return Mode::Append;   // Add new items is the shops' Add only
+    if (m == Mode::Off) return m;                                                   // Off is always possible
+    return c.modes.front();
+  };
   Mode m = default_mode;
   for (const Json *blk : {&user, &tdfmm}) {
     if (blk->type != Json::Obj) continue;
     if (auto *f = blk->get("files"); f && f->type == Json::Obj)
       for (auto &kv : f->o)
         if (kv.second.type == Json::Str && glob_match(kv.first, key) && parse_mode(kv.second.s, m)) return m;
-    if (auto *v = blk->get("mode"); v && v->type == Json::Str && parse_mode(v->s, m)) return m;
+    if (auto *cl = blk->get("classes"); cl && cl->type == Json::Obj)
+      if (auto *v = cl->get(c.id); v && v->type == Json::Str && parse_mode(v->s, m)) return fit(m);
+    if (auto *p = blk->get("preset"); p && p->type == Json::Str && preset_mode(p->s, c.id, m)) return fit(m);
+    if (auto *v = blk->get("mode"); v && v->type == Json::Str && parse_mode(v->s, m)) return fit(m);
   }
+  return fit(default_mode);
+}
+
+Mode Mod::base_mode() const {
+  Mode m = default_mode;
+  for (const Json *blk : {&user, &tdfmm})
+    if (blk->type == Json::Obj)
+      if (auto *v = blk->get("mode"); v && v->type == Json::Str && parse_mode(v->s, m)) return m;
   return default_mode;
+}
+
+bool Mod::allow_remove() const {
+  for (const Json *blk : {&user, &tdfmm})
+    if (blk->type == Json::Obj)
+      if (auto *v = blk->get("allow_remove"); v && v->type == Json::Bool) return v->b;
+  return true;
+}
+
+bool Mod::runs_in(const std::string &dlc) const {
+  std::string want = dlc.empty() ? "base" : lower(dlc);
+  for (const Json *blk : {&user, &tdfmm}) {
+    if (blk->type != Json::Obj) continue;
+    auto *v = blk->get("off_in");
+    if (!v || v->type != Json::Arr) continue;
+    for (auto &e : v->a) {
+      if (e.type != Json::Str) continue;
+      std::string n = lower(e.s);
+      if (n == "campaign") n = "base";        // the names the menu shows
+      if (n == "uprising") n = "resistance";
+      if (n == want) return false;
+    }
+    return true;   // the player's list, when there is one, is the whole answer
+  }
+  return true;
 }
 
 static void index_layer(const fs::path &root, bool loc, std::map<std::string, ModFile> &out) {
@@ -183,7 +228,7 @@ bool load_mods(const fs::path &game_dir, const fs::path &workshop_dir, const fs:
         if (auto *t = j.get("tdfmm")) m.tdfmm = *t;
       } else notes.push_back("mod '" + m.folder + "': mod.json: " + je);
     }
-    if (auto *u = user.get(m.folder)) m.user = *u;
+    if (auto *u = user.get_ci(m.folder)) m.user = *u;   // folder names ignore case, as on Windows
     index_layer(m.dir / "basis", false, m.base);
     index_layer(m.dir / "localization" / u8p(lang) / u8p("basis_" + lang), true, m.base);  // mounted above basis\ (game.log)
     for (auto &d : fs::directory_iterator(m.dir / "dlc", ec))

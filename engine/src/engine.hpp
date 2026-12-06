@@ -25,6 +25,7 @@ struct Options {
   // a mod's load type when neither the player (tdfmm.json) nor its author (mod.json) set one: Replace, so the game
   // behaves as without the manager until the player turns merging on for a mod (user, 2 Dec)
   Mode default_mode = Mode::Replace;
+  bool class_rules = true;   // hold each class to the load types it can take (📄5.3m); off only for the engine's tests of the merges themselves
 };
 
 struct FileResult {   // one merged path, by file name (a file's DLC layers fold together)
@@ -36,6 +37,9 @@ struct BuildResult {
   int composed = 0, conflicts = 0, fallbacks = 0, edited = 0, mods = 0;  // mods: enabled mods taking part
   std::string report, manifest;
   std::vector<FileResult> files;
+  std::vector<std::string> warnings;   // for the status, in the player's words (e.g. the factions check)
+  int hidden = 0;                      // files not merged that the composite covers (a class Off or Add only)
+  int missing_refs = 0;                // the reference check: squads, slots, shops naming something that isn't loaded
 };
 
 // the manifest alone (cheap: no file is read), to tell whether a rebuild is needed

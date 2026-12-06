@@ -79,7 +79,7 @@ const std::string &SItem::norm() const {
 }
 
 MergeStats merge_swt(SDoc &R, const SDoc &M, const std::vector<const SDoc *> &H, Mode mode,
-                     const std::string &who, std::vector<std::string> &lines) {
+                     const std::string &who, std::vector<std::string> &lines, bool allow_remove) {
   MergeStats st;
   std::string prev;
   std::vector<std::string> ignored;
@@ -99,7 +99,7 @@ MergeStats merge_swt(SDoc &R, const SDoc &M, const std::vector<const SDoc *> &H,
     if (ri >= 0 && R.items[ri].norm() == mi.norm()) continue;
     if (old) { st.old_vanilla++; continue; }  // the same as some vanilla version: not a change
     if (ri < 0) {
-      if (!in_h || mode == Mode::Merge || mode == Mode::Append) {
+      if (!in_h || mode == Mode::Merge || adds_only(mode)) {
         SItem n = mi;
         n.inserted = true;
         int at = anchor.empty() ? -1 : R.find(anchor);
@@ -111,7 +111,7 @@ MergeStats merge_swt(SDoc &R, const SDoc &M, const std::vector<const SDoc *> &H,
       }
       continue;
     }
-    if (mode == Mode::Append) { st.ignored++, ignored.push_back(k); continue; }
+    if (adds_only(mode)) { st.ignored++, ignored.push_back(k); continue; }
     // conflict: a lower mod already changed this element
     int vj = H.empty() ? -1 : H.back()->find(k);
     if (vj < 0 || H.back()->items[vj].norm() != R.items[ri].norm()) {
@@ -126,7 +126,7 @@ MergeStats merge_swt(SDoc &R, const SDoc &M, const std::vector<const SDoc *> &H,
   // on top of the mod's own). Only for elements every vanilla version has, so a mod made before a patch added
   // something doesn't remove it. Append mode only adds.
   // Only for a full copy (FULL_COPY_PERCENT, table.hpp): a partial script made for the manager only adds and changes.
-  if (mode == Mode::Merge && !H.empty()) {
+  if (mode == Mode::Merge && allow_remove && !H.empty()) {
     const SDoc &V = *H.back();
     std::vector<const SItem *> stable;
     size_t have = 0;

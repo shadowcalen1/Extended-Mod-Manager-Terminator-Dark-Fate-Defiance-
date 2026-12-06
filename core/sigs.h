@@ -26,7 +26,13 @@ static const uint8_t SM_SET_TEXT[] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
 /* RESTORE_SEL 0xa3b60: the list rebuild restores the selection; its one call site is hooked (45 bytes) */
 static const uint8_t SB_RESTORE_SEL[] = {0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x20,0x56,0x57,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x20,0x4c,0x8b,0xf9,0x45,0x33,0xf6,0x48,0x8b,0x89,0x60,0x01,0x00,0x00,0x4c,0x8b,0xe2,0x4c,0x39,0xb1,0xc8,0x01,0x00,0x00};
 static const uint8_t SM_RESTORE_SEL[] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
-enum { S_FIND_CHILD, S_COMBO_ADD, S_LIST_SELECT, S_LIST_TEXT, S_EDIT_SETTEXT, S_COMBO_CONNECT, S_SET_TEXT, S_RESTORE_SEL, NSIGS };
+/* BUTTON_REDRAW 0x2c4880: button: redraw after its check state (+0x26c) changed (the not-hovered look) (30 bytes) */
+static const uint8_t SB_BUTTON_REDRAW[] = {0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x83,0xb9,0x68,0x02,0x00,0x00,0x01,0x0f,0xb6,0xfa,0x48,0x8b,0xd9,0xc6,0x81,0x6d,0x02,0x00,0x00,0x00};
+static const uint8_t SM_BUTTON_REDRAW[] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
+/* ADD_LISTENER 0x2e9810: button.addListener(GuiWidget *window): the window's slot 22 gets its clicks (30 bytes) */
+static const uint8_t SB_ADD_LISTENER[] = {0x48,0x83,0xec,0x28,0x80,0x79,0x5c,0x00,0x48,0x8b,0xc2,0x74,0x48,0x48,0x89,0x5c,0x24,0x20,0x48,0x8b,0x99,0xb0,0x00,0x00,0x00,0x48,0x89,0x54,0x24,0x30};
+static const uint8_t SM_ADD_LISTENER[] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
+enum { S_FIND_CHILD, S_COMBO_ADD, S_LIST_SELECT, S_LIST_TEXT, S_EDIT_SETTEXT, S_COMBO_CONNECT, S_SET_TEXT, S_RESTORE_SEL, S_BUTTON_REDRAW, S_ADD_LISTENER, NSIGS };
 static const sig_t SIGS[NSIGS] = {
   {"FIND_CHILD", 0x2e9d60, 34, SB_FIND_CHILD, SM_FIND_CHILD, -1, 0},
   {"COMBO_ADD", 0x2c65b0, 37, SB_COMBO_ADD, SM_COMBO_ADD, -1, 0},
@@ -36,4 +42,6 @@ static const sig_t SIGS[NSIGS] = {
   {"COMBO_CONNECT", 0x1abcc0, 108, SB_COMBO_CONNECT, SM_COMBO_CONNECT, 99, 1},
   {"SET_TEXT", 0x2e1900, 36, SB_SET_TEXT, SM_SET_TEXT, -1, 0},
   {"RESTORE_SEL", 0xa3b60, 45, SB_RESTORE_SEL, SM_RESTORE_SEL, -1, 0},
+  {"BUTTON_REDRAW", 0x2c4880, 30, SB_BUTTON_REDRAW, SM_BUTTON_REDRAW, -1, 0},
+  {"ADD_LISTENER", 0x2e9810, 30, SB_ADD_LISTENER, SM_ADD_LISTENER, -1, 0},
 };

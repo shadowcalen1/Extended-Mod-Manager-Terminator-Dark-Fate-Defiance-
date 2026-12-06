@@ -148,7 +148,7 @@ int resolve_ui(const uint8_t *img, uint64_t base, ui_addrs *a, char *why, size_t
   }
   a->find_child = got[S_FIND_CHILD], a->combo_add = got[S_COMBO_ADD], a->list_select = got[S_LIST_SELECT];
   a->list_text = got[S_LIST_TEXT], a->edit_settext = got[S_EDIT_SETTEXT], a->combo_connect = got[S_COMBO_CONNECT];
-  a->set_text = got[S_SET_TEXT], a->restore_sel = got[S_RESTORE_SEL];
+  a->set_text = got[S_SET_TEXT], a->restore_sel = got[S_RESTORE_SEL], a->add_listener = got[S_ADD_LISTENER], a->button_redraw = got[S_BUTTON_REDRAW];
   int n;
   uint32_t b, e;
 
