@@ -175,7 +175,9 @@ bool edit_mods_manager_window(std::string &t, std::string &note) {
     add_text(add, "tdfmm_adv_types_head", 1222, 662, 1824, 688, "left|vcenter", O16, DIM);
     add_text(add, "tdfmm_adv_types", 1222, 692, 1824, 940, "left|top", DIN, LBL, false);
     // under both
-    add_text(add, "tdfmm_adv_hint", 84, 958, 1000, 1006, "left|vcenter", DIN, DIM);
+    add_text(add, "tdfmm_adv_hint", 84, 958, 996, 1006, "left|vcenter", DIN, DIM, false);   // two lines: slot links say what they added
+    add_button(add, "tdfmm_adv_slots", 1006, 958, 1290, 1006);   // experimental: suggest slot links (📄5.3n)
+    add_text(add, "tdfmm_adv_slots_text", 1006, 958, 1290, 1006, "hcenter|vcenter", O16, HEAD);
     add_button(add, "tdfmm_adv_reset", 1306, 958, 1590, 1006);
     add_text(add, "tdfmm_adv_reset_text", 1306, 958, 1590, 1006, "hcenter|vcenter", O16, HEAD);
     add_button(add, "tdfmm_adv_apply", 1606, 958, 1840, 1006);
@@ -186,4 +188,54 @@ bool edit_mods_manager_window(std::string &t, std::string &note) {
   return true;
 }
 
+
+// the game's settings window (scripts/ui/MainOptionsTab.txt, 📄5.3o): a fifth tab, MODS, after the four the game has
+// (narrowed to fit), and under it a drop-down of the mods that registered a settings page and the empty page area the
+// picked mod draws into. Hidden until the tab is picked (modset.c).
+bool edit_options_window(std::string &t, std::string &note) {
+  auto v = split(t);
+  if (has_widget(v, "tdfmm_set_tab")) { note = "already has the MODS tab (a mod's copy)"; return false; }
+  // the four tabs as 1.09.1231 has them, and where they go
+  struct Tab { const char *name, *at; int x1, x2; } tabs[] = {{"GameOptionsButton", " 366, 116, 660, 164", 366, 600},
+                                                             {"VideoOptionsButton", " 664, 116, 958, 164", 604, 838},
+                                                             {"AudioOptionsButton", " 962, 116, 1256, 164", 842, 1076},
+                                                             {"ControlsOptionsButton", " 1260, 116, 1554, 164", 1080, 1314}};
+  size_t i, j;
+  for (auto &tb : tabs)
+    if (!block(v, tb.name, i, j) || v[i].find(tb.at) == std::string::npos) {
+      note = std::string(tb.name) + " isn't at" + tb.at;
+      return false;
+    }
+  std::vector<std::string> tab_props;   // the MODS tab: the CONTROLS tab's look, the game's "MODS" text
+  block(v, "ControlsOptionsButton", i, j);
+  for (size_t k = i + 1; k < j; k++) {
+    std::string l = v[k];
+    if (l.find("\ttext\t") != std::string::npos) l = "\t\t\t\t\ttext\tmods_manager";
+    tab_props.push_back(l);
+  }
+  for (auto &tb : tabs) {
+    block(v, tb.name, i, j);
+    size_t a = v[i].find(tb.at);
+    v[i].replace(a, std::string(tb.at).size(), " " + std::to_string(tb.x1) + ", 116, " + std::to_string(tb.x2) + ", 164");
+  }
+  std::vector<std::string> add;
+  add.push_back("tdfmm_set_tab\ttext_button\t 1318, 116, 1554, 164\t\t\t\t");
+  for (auto &l : tab_props) add.push_back(l);
+  const char *LBL = "0x809FC0C0", *DIM = "0x999CA4AA", *DIN = "DINPro_normal_18.fnt";
+  add_text(add, "tdfmm_set_label", 400, 190, 650, 215, "left|vcenter", DIN, LBL);
+  add_combo(add, "tdfmm_set_mods", 656, 186, 1230, 222);
+  add_text(add, "tdfmm_set_none", 400, 240, 1520, 300, "left|vcenter", DIN, DIM, false);
+  // the page area a mod draws into: an empty widget (the window's frame is behind it)
+  add.push_back("tdfmm_set_page\twidget\t 366, 236, 1554, 890\t\t\t\t");
+  for (std::string p : {"tooltip_type\tsimple", "enabled\ttrue", "scaled\tnone", "image_type\tnormal",
+                        "indent_tb\tindent_top 0 indent_bottom 0", "indent_lr\tindent_left 0 indent_right 0", "is_interactable\ttrue"})
+    add.push_back("\t\t\t\t\t" + p);
+  // after the last tab, so they are drawn above the page background
+  block(v, "ControlsOptionsButton", i, j);
+  v.insert(v.begin() + (long)j, add.begin(), add.end());
+  t = join(v);
+  return true;
+}
+
 }  // namespace tdfmm
+

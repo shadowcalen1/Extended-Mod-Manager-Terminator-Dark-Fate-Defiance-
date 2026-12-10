@@ -64,6 +64,8 @@ doesn't have, such as a plugin's own data). Set a class's load type with `classe
 - Load types: `merge`, `append` (*Add only*), `combine` (*experimental*, campaign and maps only: see below), `add_new` (shops only: *Add new items*, puts new squads, vehicles and
   items into existing shop lists), `replace`, `off` (the class isn't loaded; the game's copy, or the next mod's, is used).
 - Not every class takes every type. Campaign, maps, icons, music and extras: `replace` or `off` (they can't be merged).
+  For icons, music and extras, `off` keeps your new files (ones the game and the mods below don't have) and hides only
+  your replacements, so the menu shows it as *Add only*, and `append` there means `off`.
   Factions and interface: `merge`, `replace`, `off`. Shops: `merge`, `add_new`, `replace`, `off`. Others: always
   `replace`. A type a class can't take falls back to the nearest one it can.
 - Presets: `mod_default`, `new_content_only` (units, weapons, levels and text *Add only*, shops *Add new items*,
@@ -84,6 +86,22 @@ doesn't have, such as a plugin's own data). Set a class's load type with `classe
 - Factions: the game holds at most 20 forces. If a merge would give more, the manager uses the top mod's faction
   files whole and says so.
 
+### Slot-type links (experimental)
+
+An item fits a slot only when its `slot_type` list names the slot's type, so weapons from mods that name their slot
+types differently don't fit each other's squads. A mod can say how its own slot types map onto the game's in
+`EMM Files\slot_types.txt` (a folder the game doesn't load), one pair per line:
+
+```
+inf_rpg = rpg
+inf_grenade_launcher = hand_gl
+```
+
+Before the merge, those names are replaced in that mod's `slot_type` cells only (`inventory_items`, `weapon_slots`, all
+its layers), as whole names; nothing else in the mod changes. `#` starts a comment. Players can fill the file with
+*SUGGEST SLOT LINKS* in ADVANCED, which traces the mod's new infantry weapons to the game's and adds only lines the
+file doesn't have, then edit it by hand. Vehicle weapons aren't suggested yet.
+
 ## Shipping code (DLL plugins)
 
 - Put DLLs in your mod's `bin\` folder. The loader loads them at the game's start (before the main menu), only after the
@@ -100,6 +118,25 @@ doesn't have, such as a plugin's own data). Set a class's load type with `classe
 - If your DLL crashes the game while loading, it's blocked at the next start, and the player is told. Crashes while
   mod code runs aren't sent to the game's developers.
 - DLLs with a DefianceLoader manifest (`<name>.plugin.json`) are left to DefianceLoader.
+
+### A settings page (manager 0.3.1)
+
+If your DLL has settings, it can give them a page in the game's settings window: **Settings → MODS** lists every mod
+that registered one in a drop-down, and shows the picked mod's page. The manager only gives you the place: your DLL
+draws the page, keeps its values where it likes and applies them. In `tdfmm_plugin_load`:
+
+```c
+HMODULE core = GetModuleHandleW(L"tdfmm_core.dll");
+tdfmm_settings_register_fn reg = core ? (tdfmm_settings_register_fn)GetProcAddress(core, "tdfmm_settings_register") : 0;
+static tdfmm_settings_page page = {sizeof(tdfmm_settings_page), "My mod", my_open, my_close, my_click, NULL};
+if (reg) reg(&page);   /* no manager, or an older one: no page, nothing else changes */
+```
+
+`open(ctx, page, window)` is called when the player picks your mod: build your widgets under `page` (the area from
+366,236 to 1554,890 of the window's 1920x1080 layout). `close(ctx)` is called when another mod or tab is picked or
+the window closes: hide or remove what you built. To get clicks on a button of yours in `click(ctx, button)`, pass it
+to `tdfmm_settings_listen` (also exported by the core) while your page is open. Everything runs on the game's main
+thread. Types: `tdfmm.h`.
 
 ## Checking your mod
 

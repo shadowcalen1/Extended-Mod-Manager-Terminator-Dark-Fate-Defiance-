@@ -16,7 +16,7 @@ namespace tdfmm {
 
 // the game's limit on forces (teams), compiled into logic.dll (📄2 Limits)
 constexpr size_t MAX_FORCES = 20;
-const char *ENGINE_VERSION = "0.3.5";
+const char *ENGINE_VERSION = "0.3.7";
 const char *MERGED_FOLDER = "tdfmm_merged";
 static const char *NOTICE_FILE = "scripts/ui/mainmenucorner.txt";
 static const char *NOTICE_ID = "tdfmm_required_notice";
@@ -91,7 +91,9 @@ struct Folder {
     comb.reserve(cs.size());
     for (auto &c : cs) {
       std::string text;
-      if (!read_file(c.file->file, text)) { lines.push_back("  " + c.mod->folder + ": can't read " + p8(c.file->file) + " (skipped)"); continue; }
+      int mapped = 0;
+      if (!read_mod_file(*c.file, text, &mapped)) { lines.push_back("  " + c.mod->folder + ": can't read " + p8(c.file->file) + " (skipped)"); continue; }
+      if (c.file->slot_map) lines.push_back("  " + c.mod->folder + (c.layer.empty() ? "" : " (" + c.layer + ")") + ": slot types renamed by " + EMM_DIR + "/" + SLOT_MAP_FILE + ": " + std::to_string(mapped) + (mapped == 1 ? " cell" : " cells"));
       if (notice) text = drop_notice(text);
       std::string who = c.mod->folder + (c.layer.empty() ? "" : " (" + c.layer + ")");
       Mode mode = have ? c.mode : Mode::Replace;
@@ -548,7 +550,7 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
       auto it = m->base.find(key);
       if (it == m->base.end()) continue;
       Contrib c{m, &it->second, m->mode_in(key, ""), "", m->allow_remove()};   // Off where it doesn't run in base mode
-      if (c.mode != Mode::Replace) any_merge = true;
+      if (c.mode != Mode::Replace || (it->second.slot_map && c.mode != Mode::Off)) any_merge = true;   // a slot-type map changes the file
       loc |= it->second.loc;
       top = &it->second;
       all.push_back(c);
@@ -615,7 +617,7 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
         auto it = m->base.find(key);
         if (it == m->base.end()) continue;
         all.push_back({m, &it->second, m->mode_in(key, D), "", m->allow_remove()});
-        any_merge |= all.back().mode != Mode::Replace;
+        any_merge |= all.back().mode != Mode::Replace || (it->second.slot_map && all.back().mode != Mode::Off);
         top = &it->second;
       }
       for (auto *m : bottom_up) {
@@ -624,7 +626,7 @@ static bool build_impl(const Options &o, BuildResult &res, std::string &err, std
         auto f = it->second.find(key);
         if (f == it->second.end()) continue;
         all.push_back({m, &f->second, m->mode_in(key, D), "dlc/" + D, m->allow_remove()});
-        any_merge |= all.back().mode != Mode::Replace;
+        any_merge |= all.back().mode != Mode::Replace || (f->second.slot_map && all.back().mode != Mode::Off);
         any_dlc = true;
         top = &f->second;
       }

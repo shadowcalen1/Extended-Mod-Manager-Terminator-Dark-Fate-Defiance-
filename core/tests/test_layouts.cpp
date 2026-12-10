@@ -12,5 +12,12 @@ int main() {
   std::string again = t, n2;
   bool twice = tdfmm::edit_mods_manager_window(again, n2);
   printf("again: %s (%s)\n", twice ? "EDITED TWICE" : "left alone", n2.c_str());
-  return !(ok && t == e && !twice);
+  // the settings window's MODS tab (📄5.3o)
+  std::string o = rd("tests/vanilla_1.09.1231/MainOptionsTab.txt"), oe = rd("tests/expected_options.txt"), n3;
+  bool ok2 = tdfmm::edit_options_window(o, n3);
+  printf("options: %s%s; %s\n", ok2 ? "edited" : "NOT edited: ", n3.c_str(), o == oe ? "as expected" : "DIFFERS");
+  std::string o2 = o, n4;
+  bool twice2 = tdfmm::edit_options_window(o2, n4);
+  printf("again: %s (%s)\n", twice2 ? "EDITED TWICE" : "left alone", n4.c_str());
+  return !(ok && t == e && !twice && ok2 && o == oe && !twice2);
 }

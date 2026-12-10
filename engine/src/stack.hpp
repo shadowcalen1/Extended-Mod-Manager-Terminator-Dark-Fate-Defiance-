@@ -50,7 +50,18 @@ struct ModFile {
   std::string rel;   // path inside the layer, as written (case kept), '/' separators
   bool loc = false;  // from localization\<lang>\basis_<lang>\ (else basis\ or dlc\<D>\basis\)
   std::string stamp; // "<size> <time>" taken when the folder was walked, for the manifest; empty if it couldn't be read
+  // the mod's slot-type map (📄5.3n), set on its slot tables (inventory_items, weapon_slots) when the mod has one
+  std::shared_ptr<const std::map<std::string, std::string>> slot_map;
 };
+
+// the folder inside a mod for the manager's own files (user, 8 Dec: "EMM Files"; the game doesn't mount it), and the
+// slot-type map in it: one "from = to" per line (or two columns split by a tab or spaces); '#' starts a comment
+extern const char *EMM_DIR;
+extern const char *SLOT_MAP_FILE;
+// parse a slot-type map; lines that aren't two names are listed in `bad` (1-based line numbers)
+std::map<std::string, std::string> parse_slot_map(const std::string &text, std::vector<int> *bad = nullptr);
+// read a mod's file as the merge sees it: its slot types replaced when it has a slot-type map
+bool read_mod_file(const ModFile &f, std::string &out, int *mapped = nullptr);
 
 struct Mod {
   std::string folder;  // as in mods.json
@@ -63,6 +74,8 @@ struct Mod {
   bool class_rules = true;             // Options::class_rules
   std::map<std::string, ModFile> base;                       // basis\ and localization layers (loc wins on a clash)
   std::map<std::string, std::map<std::string, ModFile>> dlc;  // dlc\<D>\basis\ and dlc\<D>\localization\<lang>\basis_<lang>\, by lower-case DLC name
+  std::shared_ptr<const std::map<std::string, std::string>> slot_map;   // EMM Files\slot_types.txt (📄5.3n), if any
+  std::vector<int> slot_map_bad;                                        // its lines that couldn't be read
   Mode mode_for(const std::string &key) const;
   // the mod's load type before the per-class rules (its "mode", or the default)
   Mode base_mode() const;

@@ -96,7 +96,9 @@ def make_game(root):
         z.writestr('scripts/species/squads.xml', book({'tanks': [['sysname', 'cost'], ['sq_a', '10'], ['sq_b', '20'], ['sq_c', '30']]}))
         z.writestr('scripts/species/shop_presets.xml', book({'shops': [['sysname', 'squads', 'tanks'], ['sector_1', 'sq_a:3,sq_b', 'tank_a']]}))
         z.writestr('scripts/species/weapon_slots.xml', book({'s': [['sysname', 'slot_type', 'squad_default_item'], ['slot_rifle', 'rifles', 'item_rifle']]}))
-        z.writestr('scripts/species/inventory_items.xml', book({'s': [['sysname', 'slot_type'], ['item_rifle', 'rifles']]}))
+        z.writestr('scripts/species/inventory_items.xml', book({'s': [['sysname', 'slot_type', 'item_type', 'hover_icon', 'squad_gunmount'], ['item_rifle', 'rifles', '', '', ''],
+                                                                ['item_rpg', 'rpg,universal_slot', 'weapon', 'h_rpg', 'm_rpg'], ['item_gl', 'hand_gl', 'weapon', 'h_gl', 'm_gl']]}))
+        z.writestr('scripts/species/gun_mounts.xml', book({'s': [['sysname', 'gun'], ['m_rpg', 'g_rpg'], ['m_gl', 'g_gl']]}))
         # for the links check (0.3.5): a car naming two modules
         z.writestr('scripts/species/modules.xml', book({'voices': [['sysname', 'hp'], ['mod_hull', '10'], ['mod_turret', '20']]}))
         z.writestr('scripts/species/cars.xml', book({'cars': [['sysname', 'modules', 'cost'], ['car_a', 'mod_hull,mod_turret', '5']]}))
@@ -217,6 +219,26 @@ def in_mod_folder(exe, work, g, user):
         print(f'FAIL in_mod_folder: {e!r}')
         return False
 
+def suggest(exe, g):   # the slot-type tracer (📄5.3n): two launchers copied from the game's pair my_rpg with rpg; the file only grows
+    d = os.path.join(g, 'mods', 'sg_a')
+    mod(g, 'sg_a', {'basis/scripts/species/inventory_items.xml': book({'s': [['sysname', 'slot_type', 'item_type', 'hover_icon', 'squad_gunmount'],
+        ['my_l1', 'my_rpg', 'weapon', 'h_rpg', 'my_m1'], ['my_l2', 'my_rpg,my_hero', 'weapon', 'h_rpg', 'm_rpg'], ['my_g1', 'my_gl', 'weapon', 'h_gl', 'm_gl']]}),
+        'basis/scripts/species/gun_mounts.xml': book({'s': [['sysname', 'gun'], ['my_m1', 'g_rpg']]}),
+        'EMM Files/slot_types.txt': 'my_hero = hero\n'})
+    try:
+        r = subprocess.run([exe, 'suggest-slots', '--game', g, d, '--write'], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        assert 'my_rpg = rpg' in r.stdout and 'my_gl' not in r.stdout, r.stdout   # one item isn't enough
+        t = open(os.path.join(d, 'EMM Files', 'slot_types.txt')).read()
+        assert t == 'my_hero = hero\nmy_rpg = rpg\n', t
+        r = subprocess.run([exe, 'suggest-slots', '--game', g, d, '--write'], capture_output=True, text=True)
+        assert '0 lines added' in r.stdout and open(os.path.join(d, 'EMM Files', 'slot_types.txt')).read() == t, r.stdout
+        print('PASS suggest_slots')
+        return True
+    except Exception as e:
+        print(f'FAIL suggest_slots: {e!r}')
+        return False
+
 def helpers(exe, work):
     """the core's two helpers: mods.json rewrite and the language lookup"""
     try:
@@ -298,6 +320,12 @@ def main():
     # the shop list forms vanilla uses: a pick from alternatives (a;b), a loadout (car@preset), another case
     mod(g, 'c_alts', {'basis/scripts/species/squads.xml': book({'tanks': [['sysname', 'cost'], ['sq_a', '10'], ['sq_b', '20'], ['sq_c', '30'], ['sq_alt', '5'], ['sq_car', '6']]}),
                       'basis/scripts/species/shop_presets.xml': book({'shops': [['sysname', 'squads', 'tanks'], ['sector_1', 'sq_a:3,sq_b,sq_b;sq_alt:2,SQ_A,sq_car@pre', 'tank_a']]})})
+    # slot-type maps (📄5.3n): sm_a renames its own inf_rpg to the game's rpg; names inside longer names and other columns stay
+    SM_WS = book({'s': [['sysname', 'slot_type', 'squad_default_item'], ['slot_rifle', 'rifles', 'item_rifle'], ['slot_rk', 'inf_rpg', 'item_stinger'], ['inf_rpg', 'inf_rpg_x', 'item_both']]})
+    SM_IT = book({'s': [['sysname', 'slot_type', 'note'], ['item_rifle', 'rifles', ''], ['item_stinger', 'inf_rpg, inf_lgn', 'inf_rpg'], ['item_both', 'inf_rpg,rpg', '']]})
+    mod(g, 'sm_a', {'basis/scripts/species/weapon_slots.xml': SM_WS, 'basis/scripts/species/inventory_items.xml': SM_IT,
+                    'EMM Files/slot_types.txt': '# Re:Fate-like names\ninf_rpg = rpg\nnot two names here\ninf_lgn\tlgn\n'})
+    mod(g, 'sm_n', {'basis/scripts/species/weapon_slots.xml': SM_WS, 'basis/scripts/species/inventory_items.xml': SM_IT})
     # Combine, squads: a squad record and its soldiers share a squad_id; both mods fill slots 7 and 8 differently
     def cu_squad(prefix, sid, typ, x): return [cu_unit(typ, prefix, x, 0, squad=sid), cu_unit(typ + '_m', prefix + '_1', x + 1, 0, squad=sid), cu_unit(typ + '_m', prefix + '_2', x + 2, 0, squad=sid)]
     mod(g, 'cq_b', {'basis/spawns/q.units.swp': cu_file(cu_squad('b7', 7, 'Fnd_inf', 0) + cu_squad('b8', 8, 'Fnd_rng', 50)),
@@ -498,6 +526,20 @@ def main():
         assert rd(out, 'basis/textures/ui/pictures/icon_a.dds') == 'VANILLA-ICON', 'icon not hidden'
         assert rd(out, 'basis/textures/ui/pictures/icon_new.dds') is None, 'new icon written'
         assert rd(out, 'basis/models/vehicles/tank_a.model') == 'VANILLA-MODEL', 'model not hidden'
+    def c_slot_map(out, rep):   # a Replace mod with a map: its slot types renamed as whole names, in its slot-type cells only
+        ws = read_book(eff(out, 'basis/scripts/species/weapon_slots.xml'))['s']
+        it = read_book(eff(out, 'basis/scripts/species/inventory_items.xml'))['s']
+        assert ws['slot_rk']['slot_type'] == 'rpg' and ws['inf_rpg']['slot_type'] == 'inf_rpg_x', ws
+        assert it['item_stinger']['slot_type'] == 'rpg, lgn' and it['item_stinger']['note'] == 'inf_rpg', it
+        assert it['item_both']['slot_type'] == 'rpg', it
+        assert 'slot types renamed by EMM Files/slot_types.txt: 2 cells' in rep and 'slot types renamed by EMM Files/slot_types.txt: 1 cell\n' in rep, rep
+        assert 'line 3 isn' in rep, rep
+    def c_slot_map_none(out, rep):   # the same mod without a map: left to the game (Replace, one copy)
+        assert not os.path.exists(os.path.join(out, 'basis/scripts/species/inventory_items.xml')), 'written'
+        assert 'slot types renamed' not in rep, rep
+    def c_icons_add_only(out, rep):   # Add only on icons is Off: the changed icon hidden, the new one loads from the mod
+        assert rd(out, 'basis/textures/ui/pictures/icon_a.dds') == 'VANILLA-ICON', 'icon not hidden'
+        assert rd(out, 'basis/textures/ui/pictures/icon_new.dds') is None, 'new icon written'
     def c_replace_all(out, rep):
         sq = read_book(eff(out, 'basis/scripts/species/squads.xml'))['tanks']
         assert sq['sq_a']['cost'] == '99', sq
@@ -645,6 +687,11 @@ def main():
         run('run_in_not_base', ['c_full'], c_run_not_base, user_types={'c_full': {'mode': 'merge', 'off_in': ['campaign']}}, class_rules=True),
         run('run_in_all', ['c_full'], c_run_all, user_types={'c_full': {'mode': 'merge'}}, class_rules=True),
         run('class_replace_all', ['c_full'], c_replace_all, user_types={'c_full': {'mode': 'merge', 'preset': 'replace_all'}}, class_rules=True),
+        run('slot_map', ['sm_a'], c_slot_map, user_types={'sm_a': {'mode': 'replace'}}, class_rules=True),
+        run('slot_map_merge', ['sm_a'], c_slot_map, user_types={'sm_a': {'mode': 'merge'}}, class_rules=True),
+        run('slot_map_none', ['sm_n'], c_slot_map_none, user_types={'sm_n': {'mode': 'replace'}}, class_rules=True),
+        run('class_icons_add_only', ['c_full'], c_icons_add_only, user_types={'c_full': {'mode': 'append'}}, class_rules=True),
+        run('class_icons_append', ['c_full'], c_icons_add_only, user_types={'c_full': {'mode': 'merge', 'classes': {'icons': 'append'}}}, class_rules=True),
         run('class_icons_off', ['c_full'], c_icons_off, user_types={'c_full': {'mode': 'merge', 'classes': {'icons': 'off'}}}, class_rules=True),
         run('class_weapons_off', ['m_dmg'], c_weapons_off, user_types={'m_dmg': {'mode': 'merge', 'classes': {'weapons': 'off'}}}, class_rules=True),
         run('class_campaign_replace', ['s_one', 's_two'], c_campaign_replace, class_rules=True),
@@ -671,6 +718,7 @@ def main():
         run('no_change_left_alone', ['m_same'], c_unchanged),
         run('dlc_localization_layer', ['l_dlc', 'l_base'], c_dlc_loc),
         helpers(exe, work),
+        suggest(exe, g),
         in_mod_folder(exe, work, g, user),
     ])
     print('ALL PASS' if ok else 'SOME FAILED')

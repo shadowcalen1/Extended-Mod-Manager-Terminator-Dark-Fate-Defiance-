@@ -84,6 +84,10 @@ struct MergeOpts {
 MergeStats merge_table(XBook &R, const XBook &M, const std::vector<const XBook *> &H, Mode mode,
                        const std::string &who, std::vector<std::string> &lines, const MergeOpts &opt = MergeOpts());
 
+// slot-type maps (📄5.3n): in every sheet's "slot_type" column, replace each listed name (whole names in the comma
+// list; a name the replacement would repeat is dropped). Returns the cells changed.
+int map_slot_types(XBook &b, const std::map<std::string, std::string> &m);
+
 // testing aid: mark every row dirty so the writer rebuilds them all
 void dirty_all(XBook &b);
 

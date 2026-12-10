@@ -12,11 +12,14 @@
 extern "C" {
 #include "../loader/tdfmm.h"
 int ui_start(const tdfmm_host *host);  // ui.c
+int ui_settings_register(const tdfmm_settings_page *p);
+int ui_settings_listen(void *button);
+int ui_settings_on(void);
 }
 
 using namespace tdfmm;
 
-static const char *CORE_VERSION = "0.3.0";
+static const char *CORE_VERSION = "0.3.1-dev6";
 static bool g_ui;  // the drop-downs are on (ui_start): their layouts go into the composite
 static const tdfmm_host *H;
 
@@ -36,9 +39,16 @@ static void on_mount(void *) {
     o.game = fs::path(std::wstring(H->game_dir));
     o.user = fs::path(std::wstring(H->user_dir));
     o.mods_json = o.user / "mods" / "mods.json";
-    // the merged files live in the manager's own mod (user, 1 Dec: one entry in the list, 📄5.3j)
-    o.out = fs::path(std::wstring(H->mod_dir));
-    o.in_mod_folder = true;
+    // the merged files live in the manager's own mod (user, 1 Dec: one entry in the list, 📄5.3j); a manager from the
+    // Steam Workshop (its folder outside the game's mods\, docs/STEAM.md) can't write there: Steam replaces that folder
+    // on updates, so the merged files go to a local mod of their own, mods\tdfmm_merged\, kept first in the list
+    fs::path mine = fs::path(std::wstring(H->mod_dir));
+    std::error_code ec0;
+    bool local = fs::equivalent(mine.parent_path(), o.game / "mods", ec0);
+    if (local) o.out = mine, o.in_mod_folder = true;
+    else o.out = o.game / "mods" / MERGED_FOLDER, o.in_mod_folder = false;
+    static bool said_where;
+    if (!said_where) said_where = true, logf("merged files: %s", local ? "in the manager's own folder" : "mods\\tdfmm_merged (the manager runs from the Workshop)");
     o.workshop = workshop_dir(o.game);
     o.lang = game_language(o.user);
     if (g_ui) {
@@ -46,6 +56,8 @@ static void on_mount(void *) {
       // is always written (0.3.4 and 0.3.5 changed the layout under an unchanged id: "composite up to date", 5 Dec)
       o.edits.push_back({"scripts/ui/ModsManager/ModsManagerWindow.txt", std::string("load-type drop-down, advanced menu; core ") + CORE_VERSION,
                          edit_mods_manager_window});
+      if (ui_settings_on())   // the tab only with its code (a tab that does nothing otherwise)
+        o.edits.push_back({"scripts/ui/MainOptionsTab.txt", std::string("MODS settings tab; core ") + CORE_VERSION, edit_options_window});
     }
     std::string err, want, have, status;
     std::error_code ec;
@@ -79,7 +91,7 @@ static void on_mount(void *) {
     }
     // the status in the manager's own description: the MODS menu reads mod.json each time it opens (📄5.3k)
     if (!g_ui) status += " The load-type drop-down is off for this game version; merging still works, with each mod's default type.";
-    if (!status.empty() && !set_description_status(o.out / "mod.json", status, err)) logf("status: %s", err.c_str());
+    if (!status.empty() && fs::exists(o.out / "mod.json", ec) && !set_description_status(o.out / "mod.json", status, err)) logf("status: %s", err.c_str());
     // 2. the manager first and enabled in mods.json, before the game reads it, so its merged files win
     bool changed = false;
     std::string self = o.out.filename().u8string();
@@ -102,6 +114,10 @@ extern "C" __declspec(dllexport) int tdfmm_plugin_load(const tdfmm_host *host) {
   g_ui = ui_start(host) != 0;
   return host->on_mount(host, on_mount, nullptr);
 }
+
+// mod settings (📄5.3o): for mods' DLLs, found with GetProcAddress (tdfmm.h)
+extern "C" __declspec(dllexport) int tdfmm_settings_register(const tdfmm_settings_page *p) { return ui_settings_register(p); }
+extern "C" __declspec(dllexport) int tdfmm_settings_listen(void *button) { return ui_settings_listen(button); }
 
 // a marker the test scripts can find with findstr
 extern "C" __attribute__((used)) const char TDFMM_CORE_MARKER[] = "TDFMM_CORE tdfmm_core.dll 0.3.8 (mod manager core, doc 5.3g, 5.3j, 5.3m)";

@@ -42,6 +42,9 @@ The manager keeps itself at the top of the MODS list. That's needed: its merged 
   saves, RESET TO MOD DEFAULTS goes back to the author's setup, BACK leaves without saving.
 - **Combine** (experimental, campaign and maps): the mod's mission spawns and placed units are mixed into the mod below
   it, an equal share from each, the same units only once.
+- **SUGGEST SLOT LINKS** (experimental, in ADVANCED): lets the mod's infantry weapons fit other mods' squads when the
+  two name their slot types differently. It adds suggestions to the mod's `EMM Files\slot_types.txt`; check and edit
+  them there. They apply after a restart.
 - Changing an enabled mod's type asks to restart when you press BACK: the merge runs at the game's start.
 - **Status**: select *TDFD Extended Mod Manager* in MODS. Its description shows what the last start merged, any
   conflicts, and where the full report is.

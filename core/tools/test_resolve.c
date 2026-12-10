@@ -19,5 +19,9 @@ int main(int argc, char **argv) {
   P(row_update); P(row_callsite); P(restore_sel); P(restore_callsite); P(sel_call); P(sel_functor_vt);
   P(win_click); P(ask_call); P(ask_vtable); P(window_vt); P(combo_vt); P(row_vt); P(back_off); P(rec_vec_off); P(rec_enabled_off); P(rec_index_off);
   printf("%-18s %d\n", "click_slot", a.click_slot);
-  return !ok;
+  opt_addrs o; char why2[256];
+  int ok2 = resolve_options(img, strtoull(argv[2], 0, 16), &o, why2, sizeof why2);
+  printf("settings window: %s %s\n", ok2 ? "resolved" : "NOT resolved:", why2);
+  printf("  vt 0x%x click %d open %d close %d select 0x%x tabs +0x%x cur +0x%x root +0x%x\n", o.vt, o.click_slot, o.open_slot, o.close_slot, o.select, o.tabs_off, o.cur_off, o.root_off);
+  return !ok || !ok2;
 }

@@ -45,4 +45,28 @@ struct tdfmm_host {
 };
 #define TDFMM_HOST_SIZE_V2 (offsetof(tdfmm_host, on_mount) + sizeof(void *))
 typedef int (*tdfmm_plugin_load_fn)(const tdfmm_host *host);
+
+/* ---- mod settings (core 0.3.1 and later, 📄5.3o): a page in the game's settings window, MODS tab, that your DLL
+   draws and runs itself. The manager lists your page in the tab's drop-down and hands you an empty page widget; what
+   goes on it, and what your settings do and where you keep them, is up to you.
+   The core exports two functions; find them from tdfmm_plugin_load (the core is loaded before other plugins):
+       HMODULE core = GetModuleHandleW(L"tdfmm_core.dll");
+       tdfmm_settings_register_fn reg = core ? (tdfmm_settings_register_fn)GetProcAddress(core, "tdfmm_settings_register") : 0;
+   Without the manager (or with an older core) they are missing: carry on without a settings page. */
+typedef struct tdfmm_settings_page {
+  uint32_t size;          /* sizeof(tdfmm_settings_page) */
+  const char *name;       /* shown in the drop-down (UTF-8; copied) */
+  /* your page was picked: draw it under `page` (the page area, 366,236-1554,890 in the window's 1920x1080 layout);
+     `window` is the settings window (Leonardo::MainOptionsMenu). Main thread. */
+  void (*open)(void *ctx, void *page, void *window);
+  /* your page is going away (another mod or tab picked, or the window closed): hide or remove what you made */
+  void (*close)(void *ctx);
+  /* a click on a button of yours that you passed to tdfmm_settings_listen (may be null) */
+  void (*click)(void *ctx, void *button);
+  void *ctx;              /* passed back to the three above */
+} tdfmm_settings_page;
+typedef int (*tdfmm_settings_register_fn)(const tdfmm_settings_page *page);   /* 0: registered */
+/* make the settings window a listener of your button, so its clicks reach your page's click(); call while your page
+   is open. 0: done */
+typedef int (*tdfmm_settings_listen_fn)(void *button);
 #endif

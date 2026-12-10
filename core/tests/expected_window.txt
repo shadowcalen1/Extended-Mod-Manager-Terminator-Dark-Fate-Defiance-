@@ -1529,7 +1529,7 @@ tdfmm_adv_types	text	 1222, 692, 1824, 940
 					font	DINPro_normal_18.fnt
 					single_line	false
 					color	0xff9FC0C0
-tdfmm_adv_hint	text	 84, 958, 1000, 1006				
+tdfmm_adv_hint	text	 84, 958, 996, 1006				
 					tooltip_type	simple
 					enabled	true
 					scaled	none
@@ -1539,8 +1539,33 @@ tdfmm_adv_hint	text	 84, 958, 1000, 1006
 					is_interactable	false
 					align	left|vcenter
 					font	DINPro_normal_18.fnt
-					single_line	true
+					single_line	false
 					color	0x999CA4AA
+tdfmm_adv_slots	button	 1006, 958, 1290, 1006				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	nine slice
+					indent_tb	indent_top 8 indent_bottom 8
+					indent_lr	indent_left 8 indent_right 8
+					is_interactable	true
+					image_normal	main\button_generic_n.dds
+					image_selected	main\button_generic_o.dds
+					image_pressed	main\button_generic_p.dds
+					image_disabled	main\button_generic_off.dds
+					mode	normal
+tdfmm_adv_slots_text	text	 1006, 958, 1290, 1006				
+					tooltip_type	simple
+					enabled	true
+					scaled	none
+					image_type	normal
+					indent_tb	indent_top 0 indent_bottom 0
+					indent_lr	indent_left 4 indent_right 4
+					is_interactable	false
+					align	hcenter|vcenter
+					font	orbitron_16_o.fnt
+					single_line	true
+					color	0xffB4D9D9
 tdfmm_adv_reset	button	 1306, 958, 1590, 1006				
 					tooltip_type	simple
 					enabled	true

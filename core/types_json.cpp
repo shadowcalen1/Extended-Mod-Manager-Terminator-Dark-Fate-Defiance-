@@ -8,6 +8,7 @@
 #include "../engine/src/json.hpp"
 #include "../engine/src/util.hpp"
 #include "../engine/src/classes.hpp"
+#include "../engine/src/slotmap.hpp"
 #include "types_json.h"
 
 using namespace tdfmm;
@@ -139,6 +140,26 @@ extern "C" int tj_class_modes(int i, int *out, int n) {
   for (Mode m : c->modes) if (k < n) out[k++] = mode_index(m);
   return k;
 }
+extern "C" int tj_suggest_slots(const wchar_t *game_dir, const char *folder, char *msg, int n) {
+  auto say = [&](const std::string &t) { snprintf(msg, (size_t)n, "%s", t.c_str()); };
+  fs::path game = wpath(game_dir), dir;
+  std::error_code ec;
+  for (const fs::path &c : {game / "mods" / u8p(folder), workshop_dir(game) / u8p(folder)})
+    if (fs::is_directory(c, ec)) { dir = c; break; }
+  if (dir.empty()) { say("Slot links: the mod's folder wasn't found."); return -1; }
+  Game g;
+  std::string err;
+  if (!g.open(game, "en", err)) { say("Slot links: the game's files couldn't be read (" + err + ")."); return -1; }
+  std::vector<SlotSuggestion> s, added;
+  if (!suggest_slot_map(g, dir, s, err)) { say("Slot links: " + err + "."); return -1; }
+  if (!add_slot_suggestions(dir, s, added, err)) { say("Slot links: " + err + "."); return -1; }
+  std::string t;
+  for (auto &x : added) t += (t.empty() ? "" : ", ") + x.from + " = " + x.to;
+  if (added.empty()) say(s.empty() ? "Slot links: nothing found to link." : "Slot links: nothing new; the file has them already.");
+  else say("Added to EMM Files\\slot_types.txt: " + t + ". Check them there; they apply after the game restarts.");
+  return (int)added.size();
+}
+extern "C" int tj_class_off_adds(int i) { auto *c = class_by_id(tj_class_id(i)); return c && off_is_add_only(*c); }
 extern "C" const char *tj_preset_key(int p) { return p >= 0 && p < NPRESETS ? PRESETS[p] : ""; }
 extern "C" int tj_effective(int cls, int preset, int base_mode) {   // as Mod::mode_for, without the files and classes
   auto *c = class_by_id(tj_class_id(cls));
@@ -148,6 +169,7 @@ extern "C" int tj_effective(int cls, int preset, int base_mode) {   // as Mod::m
   if (class_allows(*c, m)) return mode_index(m);
   if (m == Mode::AddNew && class_allows(*c, Mode::Append)) return 1;
   if (m == Mode::Off) return 3;
+  if (adds_only(m) && off_is_add_only(*c)) return 3;
   return mode_index(c->modes.front());
 }
 

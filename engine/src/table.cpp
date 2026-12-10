@@ -383,6 +383,47 @@ static bool set_cell_text(XCell &c, const std::string &v) {
   return true;
 }
 
+int map_slot_types(XBook &b, const std::map<std::string, std::string> &m) {
+  int n = 0;
+  for (auto &sh : b.sheets) {
+    int col = -1;
+    for (auto &kv : sh.colname) if (trim(kv.second) == "slot_type") col = kv.first;
+    if (col < 0) continue;
+    for (size_t j = 1; j < sh.rows.size(); j++) {
+      XRow &r = sh.rows[j];
+      XCell *c = nullptr;
+      for (auto &x : r.cells) if (x.col == col) c = &x;
+      if (!c || c->value.empty()) continue;
+      std::vector<std::string> parts, names;
+      size_t a = 0;
+      while (true) {
+        size_t k = c->value.find(',', a);
+        parts.push_back(c->value.substr(a, k == std::string::npos ? std::string::npos : k - a));
+        if (k == std::string::npos) break;
+        a = k + 1;
+      }
+      bool changed = false, first = true;
+      std::string out;
+      std::set<std::string> kept;   // names listed so far; a repeat (from the replacement) is dropped
+      for (auto &p : parts) {
+        std::string t = trim(p), q = p;
+        auto it = m.find(t);
+        if (it != m.end()) {
+          size_t at = p.find(t);
+          q = p.substr(0, at) + it->second + p.substr(at + t.size());
+          t = it->second, changed = true;
+        }
+        if (!t.empty() && kept.count(t)) { changed = true; continue; }
+        kept.insert(t);
+        out += (first ? "" : ",") + q, first = false;
+      }
+      if (!changed) continue;
+      if (set_cell_text(*c, out)) r.dirty = true, n++;
+    }
+  }
+  return n;
+}
+
 MergeStats merge_table(XBook &R, const XBook &M, const std::vector<const XBook *> &H, Mode mode,
                        const std::string &who, std::vector<std::string> &lines, const MergeOpts &opt) {
   MergeStats st;

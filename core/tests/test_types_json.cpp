@@ -83,6 +83,8 @@ int main() {
     assert(tj_effective(2, 1, 0) == 1);    // units, Add new content only: Add only
     assert(tj_effective(5, 1, 0) == 4);    // shops, Add new content only: Add new items
     assert(tj_effective(7, 1, 0) == 3);    // icons, Add new content only: Off
+    assert(tj_effective(7, -1, 1) == 3);   // icons on an Add only mod: Off, shown as Add only (6 Dec)
+    assert(tj_class_off_adds(7) && !tj_class_off_adds(0) && !tj_class_off_adds(2));
     // a mod's files by class
     fs::create_directories(d / "game" / "mods" / "classy" / "basis" / "textures" / "ui" / "pictures");
     fs::create_directories(d / "game" / "mods" / "classy" / "dlc" / "Resistance" / "basis" / "spawns");

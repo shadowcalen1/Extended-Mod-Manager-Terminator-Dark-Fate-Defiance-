@@ -425,13 +425,22 @@ static const char *OURS[] = {"tdfmm_adv_title", "tdfmm_adv_frame_l_bg", "tdfmm_a
     "tdfmm_adv_preset", "tdfmm_adv_preset_hint", "tdfmm_adv_head_0", "tdfmm_adv_head_1", "tdfmm_adv_head_2",
     "tdfmm_adv_head_3", "tdfmm_adv_fixed_12", "tdfmm_adv_remove_label", "tdfmm_adv_remove", "tdfmm_adv_remove_note",
     "tdfmm_adv_checks_head", "tdfmm_adv_checks", "tdfmm_adv_types_head", "tdfmm_adv_types", "tdfmm_adv_hint",
-    "tdfmm_adv_reset", "tdfmm_adv_reset_text", "tdfmm_adv_apply", "tdfmm_adv_apply_text"};
+    "tdfmm_adv_reset", "tdfmm_adv_reset_text", "tdfmm_adv_apply", "tdfmm_adv_apply_text", "tdfmm_adv_slots",
+    "tdfmm_adv_slots_text"};
 static const char *ROW_PARTS[] = {"tdfmm_adv_label_", "tdfmm_adv_files_", "tdfmm_adv_class_", "tdfmm_adv_note_"};
 static const char *NOTES[TJ_MODES] = {"changes and new content, mixed with other mods", "new content only, at the game's values",
     "the mod's files as they are", "the game's own (or the mods below)", "new units and items added to the shops",
     "its units mixed into the mod below, in equal shares"};
 static const char *LEVEL_NOTES[TJ_MODES] = {"level bonuses, mixed with other mods", "level bonuses for its new units only",
     "its level table as it is", "the game's level bonuses", "", ""};
+/* icons, music, extras: Off keeps the mod's new files and hides only its replacements, so the menu calls it Add only
+   (user, 6 Dec); stored as "off" */
+static const char *class_mode_name(int r, int m) { return m == 3 && tj_class_off_adds(r) ? "Add only" : CLASS_MODES[m]; }
+static const char *class_mode_note(int r, int m) {
+  if (m == 3 && tj_class_off_adds(r))
+    return !strcmp(tj_class_id(r), "icons") ? "its new icons only; the game's stay" : !strcmp(tj_class_id(r), "music") ? "its new music only; the game's stays" : "its new files only; the game's stay";
+  return !strcmp(tj_class_id(r), "levels") ? LEVEL_NOTES[m] : NOTES[m];
+}
 static void *adv_root(void *window) {
   if (!is_obj(window, 0x180)) return NULL;
   void *r = *(void **)((uint8_t *)window + 0x120);
@@ -496,7 +505,7 @@ static int adv_fill(void *window, void *root) {   /* once per window: entries, h
     void *c = adv_combo(root, n);
     if (!c) continue;
     int m[TJ_MODES], k = tj_class_modes(r, m, TJ_MODES);
-    for (int j = 0; j < k; j++) adv_add(c, CLASS_MODES[m[j]]);
+    for (int j = 0; j < k; j++) adv_add(c, class_mode_name(r, m[j]));
     adv_connect(c, 1100 + (uintptr_t)r);
   }
   adv_text(root, "tdfmm_adv_preset_label", "PRESET");
@@ -521,6 +530,7 @@ static int adv_fill(void *window, void *root) {   /* once per window: entries, h
                                     "Combine (experimental): campaign and maps; the units this mod spawns or places, mixed into the mod below in equal shares.");
   adv_text(root, "tdfmm_adv_hint", "Changes apply after the game restarts, like load types.");
   adv_text(root, "tdfmm_adv_reset_text", "RESET TO MOD DEFAULTS");
+  adv_text(root, "tdfmm_adv_slots_text", "SUGGEST SLOT LINKS");
   adv_text(root, "tdfmm_adv_apply_text", "APPLY");
   g_adv_window = window, g_adv_filled = 1;
   logf_("advanced: MODS window %p: menu filled and connected", window);
@@ -592,7 +602,7 @@ static void adv_refresh(void *window) {
     void *c = adv_combo(root, n);
     if (c) for (int j = 0; j < k; j++) if (m[j] == cur) combo_select((uint8_t *)c, (size_t)j);
     snprintf(n, sizeof n, "tdfmm_adv_note_%d", r);
-    adv_text(root, n, cur >= 0 && cur < TJ_MODES ? (!strcmp(tj_class_id(r), "levels") ? LEVEL_NOTES[cur] : NOTES[cur]) : "");
+    adv_text(root, n, cur >= 0 && cur < TJ_MODES ? class_mode_note(r, cur) : "");
   }
   check_set((uint8_t *)adv_w(root, "tdfmm_adv_remove"), a->rm != 0);
   for (int k = 0; k < TJ_RUN; k++) {
@@ -673,6 +683,13 @@ static int adv_click(void *window, void *btn, void *back) {
     adv_refresh(window);
     return 1;
   }
+  if (btn == adv_w(root, "tdfmm_adv_slots")) {   /* experimental (📄5.3n): add suggested lines to the mod's slot-type map */
+    char msg[400];
+    int n = tj_suggest_slots(H->game_dir, g_adv_folder, msg, sizeof msg);
+    logf_("advanced: %s: slot links (%d): %s", g_adv_folder, n, msg);
+    adv_text(root, "tdfmm_adv_hint", msg);
+    return 1;
+  }
   for (int k = 0; k < TJ_RUN; k++) {
     char n[48];
     snprintf(n, sizeof n, "tdfmm_adv_run_%d", k);
@@ -721,7 +738,7 @@ static void fa_call(fn_impl *self, void *a1, size_t *index) {
     int r = (int)(tag - 1100), m[TJ_MODES], k = tj_class_modes(r, m, TJ_MODES);
     if ((int)i >= k) return;
     a->cls[r] = m[i];
-    logf_("advanced: %s: %s = %s", f, tj_class_name(r), CLASS_MODES[m[i]]);
+    logf_("advanced: %s: %s = %s", f, tj_class_name(r), class_mode_name(r, m[i]));
   } else return;
   adv_refresh(g_adv_window);
 }
@@ -848,7 +865,7 @@ static void adv_wire1(void *window, void *root, const char *name) {
 static void adv_wire(void *window) {
   void *root = adv_root(window);
   if (!root) return;
-  static const char *names[] = {"tdfmm_adv_button", "tdfmm_adv_apply", "tdfmm_adv_reset", "tdfmm_adv_remove",
+  static const char *names[] = {"tdfmm_adv_button", "tdfmm_adv_apply", "tdfmm_adv_reset", "tdfmm_adv_slots", "tdfmm_adv_remove",
                                 "tdfmm_adv_run_0", "tdfmm_adv_run_1", "tdfmm_adv_run_2", "tdfmm_adv_run_3"};
   for (size_t k = 0; k < sizeof names / sizeof *names; k++) adv_wire1(window, root, names[k]);
   logf_("drop-downs: MODS window %p: ADVANCED buttons wired", window);
@@ -889,11 +906,11 @@ static void hook_row_update(void *row) {
 /* ---- installing the hooks: all of them or none (audit 1 Dec, item 6). Every change to the game's code or tables
    goes through poke(), which keeps the old bytes, so a failure part-way puts everything back. */
 typedef struct { uint8_t *at; uint8_t old[8]; int n; } undo_t;
-static undo_t g_undo[8];
+static undo_t g_undo[16];
 static int g_nundo;
 static int poke(void *at, const void *bytes, int n, int code) {
   DWORD old;
-  if (g_nundo >= 8 || n > 8 || !VirtualProtect(at, (SIZE_T)n, code ? PAGE_EXECUTE_READWRITE : PAGE_READWRITE, &old)) return 0;
+  if (g_nundo >= 16 || n > 8 || !VirtualProtect(at, (SIZE_T)n, code ? PAGE_EXECUTE_READWRITE : PAGE_READWRITE, &old)) return 0;
   undo_t *u = &g_undo[g_nundo++];
   u->at = (uint8_t *)at, u->n = n;
   memcpy(u->old, at, (size_t)n);
@@ -902,8 +919,8 @@ static int poke(void *at, const void *bytes, int n, int code) {
   if (code) FlushInstructionCache(GetCurrentProcess(), at, (SIZE_T)n);
   return 1;
 }
-static void undo_all(void) {
-  for (int i = g_nundo - 1; i >= 0; i--) {
+static void undo_from(int k) {   /* the changes made since g_nundo was k, put back */
+  for (int i = g_nundo - 1; i >= k; i--) {
     DWORD old;
     if (VirtualProtect(g_undo[i].at, (SIZE_T)g_undo[i].n, PAGE_EXECUTE_READWRITE, &old)) {
       memcpy(g_undo[i].at, g_undo[i].old, (size_t)g_undo[i].n);
@@ -911,8 +928,9 @@ static void undo_all(void) {
       FlushInstructionCache(GetCurrentProcess(), g_undo[i].at, (SIZE_T)g_undo[i].n);
     }
   }
-  g_nundo = 0;
+  g_nundo = k;
 }
+static void undo_all(void) { undo_from(0); }
 
 /* one page within 2 GB of game.dll for the jump stubs, so a rel32 call can reach them (movabs rax, hook; jmp rax).
    Free regions are searched above the image first, then below (T4: game.dll can load as low as 0x07420000). The page
@@ -954,6 +972,193 @@ static int patch_call(uint32_t site_rva, uint8_t *stub) {   /* the call's rel32 
 static int patch_slot(void **slot, void *hook, void *orig_out) {   /* a vtable slot: the old pointer to *orig_out */
   *(void **)orig_out = *slot;
   return poke(slot, &hook, 8, 0);
+}
+
+
+/* ---- mod settings (📄5.3o): a MODS tab in the game's settings window (MainOptionsMenu), a drop-down of the mods
+   whose DLL registered a page, and an empty page area the picked mod draws into; the mod's own code does the rest.
+   The tab is ours, not in the window's tab list: it is selected through the game's own select function with an entry
+   of our own (button, a stand-in page whose vtable shows and hides ours, no control block), so the game unticks and
+   hides the other tabs and, when a game tab is picked, calls our page's hide. Only the window's click, open and close
+   handlers are hooked. */
+typedef struct {
+  char name[96];
+  tdfmm_settings_page p;
+} ms_mod;
+static ms_mod g_ms[32];
+static int g_nms;
+static opt_addrs O;
+static int g_ms_on;            /* the hooks are in */
+static void *g_ms_window;      /* the settings window last opened */
+static void *g_ms_entry[3];    /* our tab entry: button, page stand-in, no control block */
+static int g_ms_active;        /* our tab is the window's current one */
+static int g_ms_cur = -1;      /* the mod whose page is shown (or last shown) */
+static int g_ms_opened = -1;   /* the mod whose open() was called and not yet its close() */
+static int g_ms_filled;        /* the drop-down filled and connected in g_ms_window */
+static wslot_fn g_ms_click, g_ms_open, g_ms_close;
+static void *g_ms_listened[64];   /* buttons the open mod passed to tdfmm_settings_listen: only their clicks go to it */
+static int g_nms_listened;
+static void *ms_root_of(void *window) {   /* the settings window's root widget (+0x138 in 1.09.1231; not where the MODS window keeps it) */
+  if (!window || !is_obj(window, O.cur_off + 0x18)) return NULL;
+  void *r = *(void **)((uint8_t *)window + O.root_off);
+  return is_obj(r, 0x160) ? r : NULL;
+}
+static void *ms_root(void) { return ms_root_of(g_ms_window); }
+static void ms_ours(int v) {   /* the tab's widgets (not the tab) on or off */
+  void *root = ms_root();
+  if (!root) return;
+  static const char *W[] = {"tdfmm_set_label", "tdfmm_set_mods", "tdfmm_set_page", "tdfmm_set_none"};
+  for (size_t k = 0; k < 4; k++) {
+    void *w = adv_w(root, W[k]);
+    if (w) set_visible(w, v && (k < 3 ? g_nms > 0 : g_nms == 0));
+  }
+}
+static void ms_call_close(void) {
+  if (g_ms_opened < 0) return;
+  ms_mod *m = &g_ms[g_ms_opened];
+  g_ms_opened = -1, g_nms_listened = 0;
+  logf_("settings: %s: close", m->name);
+  if (m->p.close) m->p.close(m->p.ctx);
+}
+static void ms_call_open(int i) {
+  void *root = ms_root(), *page = root ? adv_w(root, "tdfmm_set_page") : NULL;
+  if (i < 0 || i >= g_nms || !page) return;
+  ms_call_close();
+  g_ms_cur = g_ms_opened = i;
+  logf_("settings: %s: open", g_ms[i].name);
+  if (g_ms[i].p.open) g_ms[i].p.open(g_ms[i].p.ctx, page, g_ms_window);
+}
+/* the stand-in page: the game calls its +0x40 to show it and +0x18 to hide it; every other slot does nothing */
+static uintptr_t ms_nop(void *self, void *a, void *b, void *c) { (void)self, (void)a, (void)b, (void)c; return 0; }
+static uintptr_t ms_hide(void *self) {
+  (void)self;
+  ms_call_close();
+  ms_ours(0);
+  g_ms_active = 0;
+  return 0;
+}
+static uintptr_t ms_show(void *self) {
+  (void)self;
+  g_ms_active = 1;
+  ms_ours(1);
+  if (g_nms) ms_call_open(g_ms_cur >= 0 && g_ms_cur < g_nms ? g_ms_cur : 0);
+  return 0;
+}
+static void *g_ms_vt[64];
+static void *g_ms_page[2] = {g_ms_vt, NULL};
+typedef void (*select_fn)(void *window, void *entry);
+static void fs_call(fn_impl *self, void *a1, size_t *index);
+static const void *fs_type(fn_impl *self) { (void)self; static const char ti[32] = "tdfmm_settings_handler"; return ti; }
+static void *FS_VT[6] = {(void *)fi_copy, (void *)fi_copy, (void *)fs_call, (void *)fs_type, (void *)fi_delete, (void *)fi_get};
+static void fs_call(fn_impl *self, void *a1, size_t *index) {   /* a mod picked in the drop-down */
+  (void)self, (void)a1;
+  size_t i = index ? *index : 999;
+  if (i < (size_t)g_nms && g_ms_active && (int)i != g_ms_opened) ms_call_open((int)i);
+}
+static void ms_fill(void) {   /* once per window: the drop-down's entries and handler, the fixed texts */
+  void *root = ms_root();
+  if (!root || g_ms_filled) return;
+  void *c = adv_combo(root, "tdfmm_set_mods");
+  if (!c) return;
+  for (int i = 0; i < g_nms; i++) adv_add(c, g_ms[i].name);
+  struct { fn_impl impl; uint8_t pad[0x38 - sizeof(fn_impl)]; fn_impl *ptr; } fn;
+  memset(&fn, 0, sizeof fn);
+  fn.impl.vt = FS_VT, fn.impl.window = NULL, fn.ptr = &fn.impl;
+  void *conn[2] = {0, 0};
+  ((connect_fn)(G + RVA_COMBO_CONNECT))((uint8_t *)c + 0x1d0, conn, &fn, NULL);
+  if (g_nhandles < 256) { g_handles[g_nhandles][0] = conn[0]; g_handles[g_nhandles][1] = conn[1]; g_nhandles++; }
+  if (g_nms) combo_select((uint8_t *)c, (size_t)(g_ms_cur >= 0 && g_ms_cur < g_nms ? g_ms_cur : 0));
+  adv_text(root, "tdfmm_set_label", "Mod");
+  adv_text(root, "tdfmm_set_none", "No enabled mod has a settings page. Mods with code can add one (see MODDING.md in the manager's folder).");
+  g_ms_filled = 1;
+}
+static void ms_tick(uint8_t *btn, int on) {   /* our tab ticked or not, as the game's select does it for its tabs */
+  if (!btn || !readable(btn, 0x2d0)) return;
+  if (btn[0x26c] != (on != 0)) { btn[0x26c] = (uint8_t)(on != 0); ((redraw_fn)(G + RVA_BUTTON_REDRAW))(btn, 0); }
+  uint32_t col = *(uint32_t *)((uint8_t *)g_ms_window + O.cur_off - (on ? 0x20 : 0x1c));   /* +0x158 ticked, +0x15c not */
+  *(uint32_t *)(btn + 0x2c8) = col;
+  uint8_t *tx = *(uint8_t **)(btn + 0x278);
+  if (tx && readable(tx, 0x1a8) && *(uint32_t *)(tx + 0x1a0) != col) *(uint32_t *)(tx + 0x1a0) = col, tx[0x188] = 1;
+}
+static void ms_init(void *self) {   /* a settings window seen: wire and fill our tab, hide our widgets */
+  if (self != g_ms_window) g_ms_filled = 0, g_ms_opened = -1;
+  g_ms_window = self, g_ms_active = 0;
+  void *root = ms_root_of(self);
+  uint8_t *tab = root ? (uint8_t *)adv_w(root, "tdfmm_set_tab") : NULL;
+  static int said;
+  if (!tab) {   /* the layout without our tab (not written, or a mod's copy): nothing of ours here */
+    if (!said++) logf_("settings: the settings window opened without the MODS tab (%s)", root ? "not in its layout" : "no root widget");
+    return;
+  }
+  if (!said++) logf_("settings: the settings window opened; MODS tab found");
+  g_ms_entry[0] = tab, g_ms_entry[1] = g_ms_page, g_ms_entry[2] = NULL;
+  if (tab[0x5c]) {
+    uint8_t *ls = *(uint8_t **)(tab + 0xb0);
+    int wired = 0;
+    if (ls) { void **bb = *(void ***)(ls + 8), **e = *(void ***)(ls + 0x10); for (void **p = bb; bb && p < e; p++) if (*p == self) wired = 1; }
+    if (!wired) ((add_listener_fn)(G + RVA_ADD_LISTENER))(tab, self);
+  }
+  ms_fill();
+  ms_ours(0);
+  ms_tick(tab, 0);
+}
+static uintptr_t ms_hook_open(void *self, void *a, void *b, void *c) {
+  uintptr_t r = g_ms_open(self, a, b, c);
+  ms_init(self);
+  return r;
+}
+static uintptr_t ms_hook_click(void *self, void *a, void *b, void *c) {
+  if (self != g_ms_window) ms_init(self);   /* opened without passing our open hook */
+  if (self == g_ms_window && a && a == g_ms_entry[0]) {
+    if (!g_ms_active) ((select_fn)(G + O.select))(self, g_ms_entry);
+    return 0;
+  }
+  if (self == g_ms_window && g_ms_active && a && g_ms_opened >= 0 && g_ms[g_ms_opened].p.click)
+    for (int k = 0; k < g_nms_listened; k++)
+      if (g_ms_listened[k] == a) { g_ms[g_ms_opened].p.click(g_ms[g_ms_opened].p.ctx, a); break; }   /* the mod's own button */
+  return g_ms_click(self, a, b, c);
+}
+static uintptr_t ms_hook_close(void *self, void *a, void *b, void *c) {
+  uintptr_t r = g_ms_close(self, a, b, c);   /* hides the current page: ours too, through its stand-in */
+  if (self == g_ms_window && g_ms_active) ms_hide(NULL);
+  return r;
+}
+static void ms_start(void) {
+  char why[256];
+  if (!resolve_options(G, (uint64_t)(uintptr_t)G, &O, why, sizeof why)) { logf_("settings: no MODS tab for this game build: %s", why); return; }
+  for (int k = 0; k < 64; k++) g_ms_vt[k] = (void *)ms_nop;
+  g_ms_vt[0x18 / 8] = (void *)ms_hide, g_ms_vt[0x40 / 8] = (void *)ms_show;
+  void **vt = (void **)(G + O.vt);
+  int k0 = g_nundo;
+  if (!patch_slot(vt + O.click_slot, (void *)ms_hook_click, &g_ms_click) || !patch_slot(vt + O.open_slot, (void *)ms_hook_open, &g_ms_open) ||
+      !patch_slot(vt + O.close_slot, (void *)ms_hook_close, &g_ms_close)) {
+    undo_from(k0);
+    logf_("settings: couldn't hook the settings window (error %lu): no MODS tab", GetLastError());
+    return;
+  }
+  g_ms_on = 1;
+  logf_("settings: the MODS tab is on (settings window slots %d, %d, %d hooked)", O.click_slot, O.open_slot, O.close_slot);
+}
+int ui_settings_on(void) { return g_ms_on; }
+/* the core's exports (core.cpp) */
+int ui_settings_register(const tdfmm_settings_page *p) {
+  if (!p || p->size < sizeof(tdfmm_settings_page) || !p->name || !p->name[0]) return 1;
+  if (g_nms >= 32) { logf_("settings: more than 32 settings pages: %s left out", p->name); return 1; }
+  for (int i = 0; i < g_nms; i++) if (!strcmp(g_ms[i].name, p->name)) { logf_("settings: %s registered twice: the first kept", p->name); return 1; }
+  ms_mod *m = &g_ms[g_nms++];
+  snprintf(m->name, sizeof m->name, "%s", p->name);
+  m->p = *p;
+  m->p.name = m->name;
+  g_ms_filled = 0;   /* refill the drop-down at the next opening */
+  logf_("settings: page registered: %s", m->name);
+  return 0;
+}
+int ui_settings_listen(void *button) {   /* clicks on a mod's button reach its page's click() */
+  uint8_t *btn = (uint8_t *)button;
+  if (!g_ms_on || !g_ms_window || g_ms_opened < 0 || !btn || !is_obj(btn, 0x160) || !btn[0x5c] || g_nms_listened >= 64) return 1;
+  ((add_listener_fn)(G + RVA_ADD_LISTENER))(btn, g_ms_window);
+  g_ms_listened[g_nms_listened++] = btn;
+  return 0;
 }
 
 /* called by the core at plugin load (game.dll loaded, main thread). 1: the drop-downs are on, so the core writes
@@ -1015,5 +1220,6 @@ int ui_start(const tdfmm_host *host) {
     logf_("drop-downs: can't hook the restart dialog: picks are saved at BACK");
   }
   logf_("drop-downs: on (the MODS list's rows and selection, BACK and the restart dialog hooked)");
+  ms_start();
   return 1;
 }

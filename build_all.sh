@@ -13,7 +13,8 @@ echo "== core";      sh core/build.sh
 mkdir -p core/build
 g++ -std=c++17 -O2 -o core/build/test_layouts core/tests/test_layouts.cpp core/ui_layouts.cpp
 (cd core && ./build/test_layouts)
-g++ -std=c++17 -O2 -Wall -Wextra -o core/build/test_types_json core/tests/test_types_json.cpp core/types_json.cpp engine/src/json.cpp engine/src/util.cpp engine/src/classes.cpp
+g++ -std=c++17 -O2 -Wall -Wextra -o core/build/test_types_json core/tests/test_types_json.cpp core/types_json.cpp engine/src/json.cpp engine/src/util.cpp engine/src/classes.cpp \
+  engine/src/slotmap.cpp engine/src/stack.cpp engine/src/table.cpp engine/src/xml.cpp engine/src/pak.cpp engine/build/tinfl.o
 core/build/test_types_json
 echo "== installer"; sh installer/build.sh
 mkdir -p installer/build

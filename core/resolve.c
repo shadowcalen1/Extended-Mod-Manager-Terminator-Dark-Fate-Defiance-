@@ -236,3 +236,80 @@ int resolve_ui(const uint8_t *img, uint64_t base, ui_addrs *a, char *why, size_t
   return 1;
 #undef FAIL
 }
+
+/* ---- the settings window (📄5.3o "R1 findings", 1.09.1231): its click handler walks the tab entries
+   (mov rax,[rdi+tabs]; cmp r15,[rsi+rax]; ...; call select); select starts mov rcx,[rcx+cur]; ...; mov rax,[rbx+cur+8];
+   opening calls select for the saved tab after walking the entries (mov rbx,[rcx+tabs]); closing starts
+   cmp qword [rcx+cur],0 */
+static int find_bytes(const uint8_t *img, uint32_t from, uint32_t to, const uint8_t *b, size_t n, uint32_t *at) {
+  for (uint32_t i = from; i + n <= to; i++) if (!memcmp(img + i, b, n)) { *at = i; return 1; }
+  return 0;
+}
+static int calls(const uint8_t *img, uint32_t from, uint32_t to, uint32_t target) {
+  for (uint32_t i = from; i + 5 <= to; i++) if (img[i] == 0xe8 && i + 5 + *(const int32_t *)(img + i + 1) == target) return 1;
+  return 0;
+}
+int resolve_options(const uint8_t *img, uint64_t base, opt_addrs *o, char *why, size_t whyn) {
+#define FAIL(...) do { snprintf(why, whyn, __VA_ARGS__); return 0; } while (0)
+  sec_t t, rd, dt;
+  memset(o, 0, sizeof *o);
+  why[0] = 0;
+  if (!section(img, ".text", &t) || !section(img, ".rdata", &rd) || !section(img, ".data", &dt)) FAIL("game.dll has no .text/.rdata/.data");
+  if (!(o->vt = vtable_of(img, base, rd, dt, ".?AVMainOptionsMenu@Leonardo@@"))) FAIL("MainOptionsMenu's vtable not found");
+  int nslots = 0;
+  uint32_t fn[64];
+  for (; nslots < 64; nslots++) {
+    uint64_t p = *(const uint64_t *)(img + o->vt + 8 * nslots);
+    if (p < base || !in(t, p - base)) break;
+    fn[nslots] = (uint32_t)(p - base);
+  }
+  /* the click handler: the slot with the tab loop */
+  static const uint8_t LOOP[] = {0x4c, 0x3b, 0x3c, 0x06};   /* cmp r15,[rsi+rax] */
+  o->click_slot = -1;
+  for (int k = 0; k < nslots && o->click_slot < 0; k++) {
+    uint32_t b, e, at;
+    if (!func_range(img, fn[k], &b, &e) || b != fn[k]) continue;
+    if (!find_bytes(img, b, e, LOOP, sizeof LOOP, &at)) continue;
+    if (at < b + 7 || img[at - 7] != 0x48 || img[at - 6] != 0x8b || img[at - 5] != 0x87) continue;   /* mov rax,[rdi+tabs] */
+    o->tabs_off = *(const uint32_t *)(img + at - 4);
+    for (uint32_t i = at; i + 5 <= at + 24 && i + 5 <= e; i++)
+      if (img[i] == 0xe8) { o->select = i + 5 + *(const int32_t *)(img + i + 1); break; }
+    if (o->select) o->click_slot = k;
+  }
+  if (o->click_slot < 0) FAIL("the settings window's tab handler not found");
+  /* select: mov rcx,[rcx+cur] early, then mov rax,[rbx+cur+8] */
+  {
+    uint32_t b, e, at;
+    static const uint8_t MOVRCX[] = {0x48, 0x8b, 0x89};
+    if (!func_range(img, o->select, &b, &e) || b != o->select || !find_bytes(img, b, b + 0x20, MOVRCX, 3, &at)) FAIL("the tab select function isn't as expected");
+    o->cur_off = *(const uint32_t *)(img + at + 3);
+    uint8_t want[7] = {0x48, 0x8b, 0x83};
+    uint32_t page = o->cur_off + 8;
+    memcpy(want + 3, &page, 4);
+    if (!find_bytes(img, at, at + 0x20, want, 7, &at)) FAIL("the tab select function: no current page at +%x", page);
+  }
+  /* opening: walks the entries (mov rbx,[rcx+tabs]) and calls select; closing: cmp qword [rcx+cur],0 first */
+  o->open_slot = o->close_slot = -1;
+  for (int k = 0; k < nslots; k++) {
+    uint32_t b, e, at;
+    if (!func_range(img, fn[k], &b, &e) || b != fn[k] || k == o->click_slot) continue;
+    uint8_t w1[7] = {0x48, 0x8b, 0x99};
+    memcpy(w1 + 3, &o->tabs_off, 4);
+    if (o->open_slot < 0 && find_bytes(img, b, b + 0x40, w1, 7, &at) && calls(img, b, e, o->select)) o->open_slot = k;
+    uint8_t w2[8] = {0x48, 0x83, 0xb9};
+    memcpy(w2 + 3, &o->cur_off, 4);
+    w2[7] = 0;
+    if (o->close_slot < 0 && find_bytes(img, b, b + 0x10, w2, 8, &at)) o->close_slot = k;
+  }
+  if (o->open_slot < 0 || o->close_slot < 0) FAIL("the settings window's open (%d) or close (%d) handler not found", o->open_slot, o->close_slot);
+  /* the root widget: where the window's set-up looks for "ControlsOptionsButton" (lea rdx,name ... mov rcx,[reg+root]) */
+  {
+    uint32_t s = rdata_string(img, rd, "ControlsOptionsButton"), site = 0;
+    if (!s || !only_func_loading(img, t, s, &site)) FAIL("the settings window's set-up not found");
+    for (uint32_t i = site + 7; i + 7 <= site + 0x30; i++)
+      if ((img[i] == 0x48 || img[i] == 0x49) && img[i + 1] == 0x8b && (img[i + 2] & 0xf8) == 0x88) { o->root_off = *(const uint32_t *)(img + i + 3); break; }
+    if (!o->root_off || o->root_off > 0x1000) FAIL("the settings window's root widget not found");
+  }
+  return 1;
+#undef FAIL
+}

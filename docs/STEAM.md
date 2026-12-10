@@ -4,42 +4,53 @@ The GitHub release and a Steam Workshop release are built from the same source. 
 nothing about the Workshop release belongs only to the current maintainer except the few things listed under
 "Personal". Anyone can publish their own Workshop version from this repository.
 
-**Status:** not built yet. The GitHub release is the only one so far. This file says how it's meant to work and
-what's still missing, so it can be finished by whoever does it.
+**Status:** built (manager 0.3.1), not yet published or tested on a real Workshop item.
 
 ## How it differs
 
 | | GitHub release | Workshop release |
 |---|---|---|
 | Manager files | the player copies `tdfmm_manager\` into `mods` | Steam downloads the item to `steamapps\workshop\content\1839950\<item id>\` and keeps it updated |
-| Setup | inside the mod folder (`install\`) | shipped separately (a small download from the GitHub release), since the loader in `bin` must be installed once outside Steam |
+| Setup | inside the mod folder (`install\`) | the same file in the item's `install\`, and as a small separate download (`tdfmm_setup-<version>.zip`), since the loader in `bin` must be installed once outside Steam |
 | `mods.json` entry | folder name `tdfmm_manager` | the Workshop item id |
-| Merged files | written into the manager's own folder | must go to a local folder in `mods\` (below) |
+| Merged files | written into the manager's own folder | `mods\tdfmm_merged\`, a local mod the core makes and keeps first in the list |
+| Loader files | copied by the setup as they are | copied only with a good signature from the maintainer's key, and never older over newer |
 
-## Still to do before a Workshop release
+## How it works
 
-1. **Merged files can't live in the Workshop folder.** Steam replaces that folder on updates and may verify it, so
-   the core must write its merged files into a local mod folder in `mods\` (for example `mods\tdfmm_merged\`) and
-   keep that folder first in the list, with the Workshop item enabled below it. The engine already supports an
-   output folder separate from the manager's own (`Options::out` without `in_mod_folder`).
-2. **The setup must find the manager in the Workshop folder** (Steam library folders from `libraryfolders.vdf`, then
-   `workshop\content\1839950\<item id>\`) and use the item id in `mods.json`. The item id should come from a build
-   setting, not the source, so a fork sets its own.
-3. **Loader updates.** The loader in `bin` doesn't update with the Workshop item. The plan: at start the loader
-   compares its version with the copy in the Workshop item and, if that is newer, tells the player to run the setup
-   again; the setup checks that the new loader is signed (Ed25519) before copying it, because the loader is what
-   asks the player to approve mod code. The signing key is personal (below); the public key is built into the
-   setup.
-4. A `make_release.py` target that packs the Workshop item folder (the manager without `install\`) and the separate
-   setup download.
+1. **Merged files.** When the manager's folder isn't in the game's `mods` folder, the core writes the merged files and
+   the status into `mods\tdfmm_merged\` (its own `mod.json`, marked `"tdfmm": {"composite": true}`) and keeps that
+   entry first and enabled; the Workshop item stays enabled below it (its entry is what starts the core).
+2. **Finding the item.** The setup finds the game (from its own place, Steam's libraries or GOG), then the item: the
+   folder in `<library>\steamapps\workshop\content\1839950\` that holds `tdfmm_manager.txt` (the marker the loader
+   uses too). So no item id is built in, and a fork's item is found the same way. Run from inside the item's
+   `install\`, it uses that item.
+3. **Loader updates.** The loader carries its version (`TDFMM_LOADER_VERSION x.y.z`). At game start it compares it with
+   the copy in the manager's `install\` and, if that is newer, says once per version to run the setup again (it never
+   replaces itself). The setup copies a Workshop copy's `dbghelp.dll` and `tdfmm_crash.exe` only if each has a
+   `.sig` made with the key whose public half is built into the setup (`installer/signing_public_key.txt`), and
+   refuses to put an older loader over a newer one. Ed25519 by Monocypher (`installer/monocypher/`, BSD-2/CC0).
+4. **Packing.** `installer/make_release.py --workshop <repo> <out> <version> --key <secret key file>` writes the item
+   folder (the manager with both `.sig` files), `tdfmm_setup-<version>.zip` and `SHA256SUMS.txt`; it checks the
+   signatures against `signing_public_key.txt` first.
+
+## Publishing (maintainer)
+
+1. Once: `tdfmm_sign keygen <secret key file> <public key file>` (`installer/build/tdfmm_sign.exe` on Windows). Keep
+   the secret file outside the repository and backed up; a new key means every player must run a new setup. Put the
+   public key (64 hex digits) in `installer/signing_public_key.txt` and rebuild (`build_all.sh`).
+2. Each release: set the versions (docs/RELEASING.md), `build_all.sh`, then `make_release.py --workshop`.
+3. Publish `<out>/tdfmm_manager/` with the game's `mod_publisher.exe` (first time: it adds a `workshop` block with the
+   new item id to that copy's `mod.json`; keep that copy for later updates, never commit the block). Attach
+   `tdfmm_setup-<version>.zip` to the GitHub release for first-time Workshop players.
 
 ## Personal: never in the repository
 
 - **The signing key** for loader updates. Each maintainer makes their own key pair; only the public key goes into
   the source. Keep the private key outside the repository folder (`.gitignore` also refuses `*.key`, `*.pem`,
   `*.sec`, `*.minisign`).
-- **The Workshop item id and upload settings.** Keep them in `steam/local/` (ignored by git) or outside the
-  repository.
+- **The Workshop item id and upload settings** (the `workshop` block `mod_publisher.exe` writes). Keep them in
+  `steam/local/` (ignored by git) or outside the repository.
 - Your Steam account, obviously.
 
 ## Publishing your own Workshop version (a fork)
@@ -49,7 +60,7 @@ what's still missing, so it can be finished by whoever does it.
 3. Publish it with the game's own `mod_publisher.exe`. It adds a `workshop` block to `mod.json` with the item id.
    **Never copy someone else's `workshop` block into your `mod.json`:** the publisher would upload over their item
    (it only warns). Start from this repository's `manager_mod\mod.json`, which has none.
-4. Set your item id in the setup's build setting and publish the setup download.
+4. Publish the setup download. No item id needs setting: the setup finds any item holding `tdfmm_manager.txt`.
 
 Workshop items can't be transferred between Steam accounts, so a new maintainer publishes a new item and points
 players to it.

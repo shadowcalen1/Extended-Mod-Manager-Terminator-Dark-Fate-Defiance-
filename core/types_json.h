@@ -27,6 +27,10 @@ int tj_folders(const wchar_t *mods_json, char *out, size_t n);
 #define TJ_MODES 6   /* merge, append, replace, off, add_new, combine */
 const char *tj_class_id(int i);
 const char *tj_class_name(int i);
+/* slot links (📄5.3n): add suggested lines to the mod's EMM Files\\slot_types.txt; a sentence for the player in msg;
+   the lines added, or -1 */
+int tj_suggest_slots(const wchar_t *game_dir, const char *folder, char *msg, int n);
+int tj_class_off_adds(int i);                       /* icons, music, extras: Off keeps the new files, shown as Add only */
 int tj_class_modes(int i, int *out, int n);          /* the load types class i can take, its default first; count */
 int tj_effective(int cls, int preset, int base_mode); /* what class cls gets with no class setting */
 const char *tj_preset_key(int p);

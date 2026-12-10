@@ -19,6 +19,10 @@ const std::vector<ClassDef> &class_defs();
 const ClassDef &class_of(const std::string &key);   // "extras" or "others" when no pattern matches
 const ClassDef *class_by_id(const std::string &id);
 bool class_allows(const ClassDef &c, Mode m);
+// icons, music, extras: whole files that aren't merged, where Off already keeps the mod's new files (nothing else can
+// stand in for them) and hides only its replacements, which is what Add only means; the menu calls it Add only
+// (user, 6 Dec), and Add only asked of them gives Off
+bool off_is_add_only(const ClassDef &c);
 // a preset's load type for a class; false: the preset leaves the class to the mod's load type
 bool preset_mode(const std::string &preset, const std::string &cls, Mode &out);
 bool known_preset(const std::string &preset);

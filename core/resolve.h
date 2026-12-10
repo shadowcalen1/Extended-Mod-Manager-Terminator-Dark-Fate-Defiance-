@@ -21,6 +21,17 @@ typedef struct {
    pointers in .rdata). Returns 1 with every field set, or 0 with `why` saying what wasn't found. */
 int resolve_ui(const uint8_t *img, uint64_t base, ui_addrs *a, char *why, size_t whyn);
 uint32_t pe_timestamp(const uint8_t *img);
+
+/* the game's settings window, for the MODS tab (📄5.3o "R1 findings"); separate, so a miss only turns that tab off */
+typedef struct {
+  uint32_t vt;                    /* Leonardo::MainOptionsMenu's vtable */
+  int click_slot, open_slot, close_slot;   /* button clicks; opening (ticks the saved tab); closing (hides the page) */
+  uint32_t select;                /* select(window, entry): untick the current tab and hide its page, show entry's */
+  uint32_t tabs_off;              /* window: the tab entries (button, page, page's control block; 0x18 each), end at +8 */
+  uint32_t cur_off;               /* window: the current entry's button; +8 its page, +0x10 its control block */
+  uint32_t root_off;              /* window: its root widget (the game finds its tabs under it) */
+} opt_addrs;
+int resolve_options(const uint8_t *img, uint64_t base, opt_addrs *o, char *why, size_t whyn);
 #ifdef __cplusplus
 }
 #endif

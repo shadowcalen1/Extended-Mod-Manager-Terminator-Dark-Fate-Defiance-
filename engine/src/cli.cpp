@@ -3,6 +3,7 @@
 #include <cstring>
 #include <set>
 #include "engine.hpp"
+#include "slotmap.hpp"
 #include "swt.hpp"
 #include "table.hpp"
 
@@ -16,6 +17,7 @@ static const char *USAGE =
     "  manifest  (same options): print what a build would be made from\n"
     "  extract   --game <dir> [--lang en] [--dlc <D>] <path> <out file>   the winning vanilla copy\n"
     "  versions  --game <dir> [--lang en] [--dlc <D>] <path>              every vanilla copy, oldest first\n"
+    "  suggest-slots --game <dir> [--lang en] <mod folder> [--write]      a suggested slot-type map (📄5.3n); --write adds it\n"
     "  roundtrip --game <dir> [--lang en]                                 parse and write back every vanilla table and script\n"
     "  roundtrip-file <file>                                              the same for one file\n"
     "  ensure-first <mods.json> [<folder> <retire>]       put the composite first and enabled (what the core does at each mount)\n"
@@ -24,6 +26,7 @@ static const char *USAGE =
 struct Args {
   Options o;
   std::string dlc;
+  bool write = false;
   std::vector<std::string> pos;
 };
 
@@ -44,6 +47,7 @@ static bool parse_args(int argc, char **argv, Args &a) {
     else if (k == "--in-mod-folder") a.o.in_mod_folder = true;
     else if (k == "--default-mode") { if (!val(v) || !parse_mode(v, a.o.default_mode)) return false; }
     else if (k == "--no-class-rules") a.o.class_rules = false;
+    else if (k == "--write") a.write = true;
     else if (k == "--lang") { if (!val(a.o.lang)) return false; }
     else if (k == "--dlc") { if (!val(a.dlc)) return false; }
     else a.pos.push_back(k);
@@ -130,6 +134,24 @@ int main(int argc, char **argv) {
     std::string t;
     if (!g.read(cp.back(), t, err) || !write_file(u8p(a.pos[1]), t)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
     printf("%s (from %s)\n", a.pos[1].c_str(), cp.back().src->label.c_str());
+    return 0;
+  }
+  if (cmd == "keys") {   // every path in a mode's game sources (research aid)
+    for (auto &k : g.all_keys(a.dlc)) printf("%s\n", k.c_str());
+    return 0;
+  }
+  if (cmd == "suggest-slots" && a.pos.size() == 1) {   // 📄5.3n: print the suggested slot-type map; with --write, add it
+    std::vector<SlotSuggestion> s, added;
+    if (!suggest_slot_map(g, u8p(a.pos[0]), s, err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    for (auto &x : s) {
+      printf("%s = %s   (%d of %d pairings", x.from.c_str(), x.to.c_str(), x.items, x.of);
+      for (auto &e : x.examples) printf("; %s", e.c_str());
+      printf(")\n");
+    }
+    if (a.write) {
+      if (!add_slot_suggestions(u8p(a.pos[0]), s, added, err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+      printf("%zu lines added to %s/%s\n", added.size(), EMM_DIR, SLOT_MAP_FILE);
+    }
     return 0;
   }
   if (cmd == "roundtrip") {

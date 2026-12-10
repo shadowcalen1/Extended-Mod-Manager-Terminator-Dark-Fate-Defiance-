@@ -1,5 +1,7 @@
 #include "classes.hpp"
 
+#include <cstring>
+
 namespace tdfmm {
 
 static const std::set<std::string> &game_exts() {   // the file types in the game's own archives (survey, 3 Dec)
@@ -76,6 +78,10 @@ const ClassDef *class_by_id(const std::string &id) {
 bool class_allows(const ClassDef &c, Mode m) {
   for (auto x : c.modes) if (x == m) return true;
   return false;
+}
+
+bool off_is_add_only(const ClassDef &c) {
+  return !strcmp(c.id, "icons") || !strcmp(c.id, "music") || !strcmp(c.id, "extras");
 }
 
 bool known_preset(const std::string &p) { return p == "mod_default" || p == "new_content_only" || p == "replace_all" || p == "combine"; }

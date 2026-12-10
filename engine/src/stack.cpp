@@ -1,5 +1,6 @@
 #include "classes.hpp"
 #include "stack.hpp"
+#include "table.hpp"
 #include <algorithm>
 #include <set>
 
@@ -118,6 +119,50 @@ std::vector<std::string> Game::all_keys(const std::string &dlc) const {
   return std::vector<std::string>(k.begin(), k.end());
 }
 
+const char *EMM_DIR = "EMM Files";
+const char *SLOT_MAP_FILE = "slot_types.txt";
+
+std::map<std::string, std::string> parse_slot_map(const std::string &text, std::vector<int> *bad) {
+  std::map<std::string, std::string> m;
+  size_t a = 0;
+  int n = 0;
+  while (a <= text.size()) {
+    size_t b = text.find('\n', a);
+    if (b == std::string::npos) b = text.size();
+    std::string l = text.substr(a, b - a);
+    a = b + 1, n++;
+    if (auto h = l.find('#'); h != std::string::npos) l.resize(h);
+    for (char &c : l) if (c == '=' || c == '\t' || c == '\r' || c == ',' || c == ';') c = ' ';
+    std::vector<std::string> w;
+    size_t i = 0;
+    while (i < l.size()) {
+      while (i < l.size() && l[i] == ' ') i++;
+      size_t j = i;
+      while (j < l.size() && l[j] != ' ') j++;
+      if (j > i) w.push_back(l.substr(i, j - i));
+      i = j;
+    }
+    if (w.empty()) { if (b == text.size()) break; continue; }
+    if (w.size() != 2) { if (bad) bad->push_back(n); }
+    else if (w[0] != w[1]) m[w[0]] = w[1];
+    if (b == text.size()) break;
+  }
+  return m;
+}
+
+bool read_mod_file(const ModFile &f, std::string &out, int *mapped) {
+  if (mapped) *mapped = 0;
+  if (!read_file(f.file, out)) return false;
+  if (!f.slot_map) return true;
+  XBook b;
+  std::string e;
+  if (!b.parse(out, e)) return true;   // not a table: as it is (the merge reports that)
+  int n = map_slot_types(b, *f.slot_map);
+  if (mapped) *mapped = n;
+  if (n > 0) out = b.write();
+  return true;
+}
+
 // the player's tdfmm.json entry first, then the author's mod.json block; in each: a matching per-file glob, then the
 // path's class ("classes"), then the preset, then the mod's mode; else the default (Replace: user, 2 Dec). A value that
 // isn't a load type is skipped. A per-file glob is taken as written; anything else is held to what the class can take
@@ -128,6 +173,7 @@ Mode Mod::mode_for(const std::string &key) const {
     if (!class_rules || class_allows(c, m)) return m;
     if (m == Mode::AddNew && class_allows(c, Mode::Append)) return Mode::Append;   // Add new items is the shops' Add only
     if (m == Mode::Off) return m;                                                   // Off is always possible
+    if (adds_only(m) && off_is_add_only(c)) return Mode::Off;                       // the same thing for these files
     return c.modes.front();
   };
   Mode m = default_mode;
@@ -192,7 +238,7 @@ static void index_layer(const fs::path &root, bool loc, std::map<std::string, Mo
         auto t = it->last_write_time(e2);
         if (!e1 && !e2) st = std::to_string(sz) + " " + std::to_string((long long)t.time_since_epoch().count());
       }
-      out[norm_path(rel)] = {it->path(), rel, loc, st};
+      out[norm_path(rel)] = {it->path(), rel, loc, st, nullptr};
     }
 }
 
@@ -237,6 +283,29 @@ bool load_mods(const fs::path &game_dir, const fs::path &workshop_dir, const fs:
         index_layer(d.path() / "basis", false, layer);
         index_layer(d.path() / "localization" / u8p(lang) / u8p("basis_" + lang), true, layer);
       }
+    // the slot-type map (📄5.3n): set on the mod's slot tables in every layer; its stamp joins theirs, so an edit rebuilds
+    std::string sm;
+    fs::path smp = m.dir / u8p(EMM_DIR) / u8p(SLOT_MAP_FILE);
+    if (read_file(smp, sm)) {
+      auto map = std::make_shared<const std::map<std::string, std::string>>(parse_slot_map(sm, &m.slot_map_bad));
+      for (int ln : m.slot_map_bad)
+        notes.push_back("mod '" + m.folder + "': " + EMM_DIR + "/" + SLOT_MAP_FILE + ": line " + std::to_string(ln) + " isn't two slot types (ignored)");
+      if (!map->empty()) {
+        m.slot_map = map;
+        std::error_code e3;
+        std::string st = std::to_string(sm.size()) + "/" + std::to_string(std::hash<std::string>()(sm));
+        auto mark = [&](std::map<std::string, ModFile> &layer) {
+          for (const char *k : {"scripts/species/inventory_items.xml", "scripts/species/weapon_slots.xml"}) {
+            auto it = layer.find(k);
+            if (it == layer.end()) continue;
+            it->second.slot_map = map;
+            it->second.stamp += " slotmap " + st;
+          }
+        };
+        mark(m.base);
+        for (auto &d : m.dlc) mark(d.second);
+      }
+    }
     out.push_back(std::move(m));
   }
   return true;

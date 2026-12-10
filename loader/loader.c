@@ -18,10 +18,13 @@
 #include "../engine/src/tdfd_ids.h"
 #include PROXY_NAMES_H
 
-#define LOADER_VERSION L"0.3.0"
+#define LOADER_VER "0.3.1"
+#define LOADER_VERSION L"" LOADER_VER
 #define PROXY_WNAME L"dbghelp"
 #define TITLE L"TDFD Extended Mod Manager"
 __attribute__((used)) static const char MARKER[] = "TDFMM_LOADER dbghelp proxy (mod manager loader, doc 5.3d)";
+/* the version, readable from the file: the setup and a running loader compare it with another copy (docs/STEAM.md) */
+__attribute__((used)) static const char VERSION_MARK[] = "TDFMM_LOADER_VERSION " LOADER_VER;
 
 /* ---------------- forwarding ---------------- */
 void *g_slot[PROXY_COUNT];
@@ -261,6 +264,54 @@ static void find_manager(void) {
     if (exists(marker)) { wcscpy(g_manager_folder, g_all[i]); g_manager_state = g_all_on[i] ? 2 : 1; return; }
   }
 }
+/* a newer loader in the manager's install\ folder (a Workshop update, or a new zip extracted without running the
+   setup): the loader in bin never replaces itself (it is what asks players to approve code), so it says once per new
+   version to run the setup again (user, 27 Nov 21:45; docs/STEAM.md) */
+static int ver_parse(const char *v, int out[3]) {
+  int k = 0;
+  out[0] = out[1] = out[2] = 0;
+  while (k < 3 && *v >= '0' && *v <= '9') {
+    while (*v >= '0' && *v <= '9') out[k] = out[k] * 10 + (*v++ - '0');
+    k++;
+    if (*v != '.') break;
+    v++;
+  }
+  return k == 3;
+}
+static void check_update(const wchar_t *mdir) {
+  wchar_t p[MAX_PATH], seen_p[MAX_PATH];
+  join(p, mdir, L"install\\dbghelp.dll");
+  DWORD n = 0;
+  char *t = read_all(p, &n);
+  if (!t) return;
+  static const char key[] = "TDFMM_LOADER_VERSION ";
+  char found[24] = "";
+  for (DWORD i = 0; i + sizeof key + 5 < n; i++)
+    if (t[i] == 'T' && !memcmp(t + i, key, sizeof key - 1) && t[i + sizeof key - 1] >= '0' && t[i + sizeof key - 1] <= '9') {   /* not the key itself */
+      for (int k = 0; k < 23 && i + sizeof key - 1 + k < n && t[i + sizeof key - 1 + k]; k++) found[k] = t[i + sizeof key - 1 + k], found[k + 1] = 0;
+      break;
+    }
+  HeapFree(GetProcessHeap(), 0, t);
+  int a[3], b[3];
+  if (!ver_parse(found, a) || !ver_parse(LOADER_VER, b)) return;
+  if (a[0] < b[0] || (a[0] == b[0] && (a[1] < b[1] || (a[1] == b[1] && a[2] <= b[2])))) return;   /* not newer */
+  wchar_t wv[24];
+  MultiByteToWideChar(CP_UTF8, 0, found, -1, wv, 24);
+  lg(L"loader: a newer loader (%ls) is in %ls\\install: run its tdfmm_setup.exe (Install / update)", wv, mdir);
+  join(seen_p, g_user, L"mods\\tdfmm_loader_update.txt");
+  char *seen = read_all(seen_p, NULL);
+  int already = seen && !strcmp(seen, found);
+  if (seen) HeapFree(GetProcessHeap(), 0, seen);
+  if (already) return;
+  HANDLE h = CreateFileW(seen_p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+  if (h != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(h, found, (DWORD)strlen(found), &w, NULL); CloseHandle(h); }
+  wchar_t msg[1400];
+  wfmt(msg, 1400, L"The mod manager has a newer loader (%ls) than the one installed in the game (%ls).\n\n"
+                  L"Mods keep working, but to get its fixes: quit the game, then run\n%ls\\install\\tdfmm_setup.exe\nand choose Install / update.\n\n"
+                  L"(This message shows once for this version.)", wv, LOADER_VERSION, mdir);
+  ask(msg, MB_OK | MB_ICONINFORMATION);
+}
+
 /* a mod that brings code must carry the mod manager's notice (user, 29 Nov): its main-menu layout with the
    tdfmm_required_notice widget, which tells players without the manager that the mod is not running */
 static int has_notice(const wchar_t *dir) {
@@ -394,6 +445,7 @@ static void load_plugins_locked(const wchar_t *from) {
       join(core, mdir, L"bin\\tdfmm_core.dll");
       if (exists(core)) loaded += load_one(mdir, g_manager_folder, L"tdfmm_core.dll", 0);
       else if (!refused_before(core)) lg(L"core: %ls not found: no merging this session", core);
+      if (first) check_update(mdir);
     }
     for (int i = 0; i < g_nfolders; i++) {
       wchar_t dir[MAX_PATH], pat[MAX_PATH];

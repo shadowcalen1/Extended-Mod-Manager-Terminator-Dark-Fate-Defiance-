@@ -10,7 +10,11 @@
      merge status), for attaching to an issue.
    The game folder: three levels above this program when it sits in <game>\mods\<folder>\install\ (the GitHub
    release); else the Steam libraries (Steam's libraryfolders.vdf) and GOG's registry entries; else the player picks
-   it. Command line (used when it restarts itself elevated): /install <game> | /uninstall <game>. */
+   it. Command line (used when it restarts itself elevated): /install <game> <source> <workshop 0|1> | /uninstall <game>.
+   The Steam Workshop release (docs/STEAM.md): the manager is a Workshop item, found by its tdfmm_manager.txt in
+   <library>\steamapps\workshop\content\1839950\<item id>\ (this program may sit in its install\ folder, or be the
+   separate download); its loader files are copied only with a good signature from the key built into this program,
+   and never an older loader over a newer one. */
 #define WIN32_LEAN_AND_MEAN
 #ifndef UNICODE
 #define UNICODE
@@ -25,8 +29,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
+#include "monocypher/monocypher-ed25519.h"
+#include "build/pubkey.h"   /* TDFMM_HAVE_KEY, TDFMM_PUBKEY[32]: from signing_public_key.txt (build.sh) */
 
-#define SETUP_VERSION L"0.3.0"
+#define SETUP_VERSION L"0.3.1"
 #define GAME_DIRNAME L"Terminator Dark Fate - Defiance"
 #define USER_SUBDIR L"My Games\\Terminator Dark Fate"
 __attribute__((used)) static const char MARKER[] = "TDFMM_SETUP installer (mod manager, doc 5.3k)";
@@ -35,6 +41,8 @@ static wchar_t g_here[MAX_PATH];     /* this program's folder */
 static wchar_t g_game[MAX_PATH];     /* the game folder, or "" */
 static wchar_t g_user[MAX_PATH];     /* Documents\My Games\Terminator Dark Fate */
 static wchar_t g_folder[MAX_PATH];   /* the manager's mod folder name (this program's mod folder), or "" */
+static wchar_t g_src[MAX_PATH];      /* the folder the loader files are copied from (the manager's install\) */
+static int g_workshop;               /* the manager is a Steam Workshop item (g_folder is its id) */
 static int g_placed;                 /* this program sits in <game>\mods\<folder>\install\ (T8: a zip extracted one level
                                         too deep left it in mods\tdfmm_manager\tdfmm_manager\, where the game can't see it) */
 static HWND g_win, g_text;
@@ -104,8 +112,47 @@ static int from_here(void) {   /* <game>\mods\<folder>\install\setup.exe */
   wcscpy(mods, p), up(mods);   /* <game>\mods */
   wcscpy(p, mods), up(p);      /* <game> */
   const wchar_t *m = wcsrchr(mods, L'\\');
-  if (m && !_wcsicmp(m + 1, L"mods") && is_game(p)) { wcscpy(g_game, p); return 1; }
+  if (m && !_wcsicmp(m + 1, L"mods") && is_game(p)) { wcscpy(g_game, p); wcscpy(g_src, g_here); return 1; }
   return 0;
+}
+/* this program in a Workshop item: <lib>\steamapps\workshop\content\1839950\<id>\install\setup.exe */
+static int from_workshop_here(void) {
+  wchar_t p[MAX_PATH], id[MAX_PATH], c[MAX_PATH];
+  wcscpy(p, g_here);
+  up(p);                                   /* ...\1839950\<id> */
+  const wchar_t *f = wcsrchr(p, L'\\');
+  if (!f) return 0;
+  wcscpy(id, f + 1);
+  if (!wfmt(c, MAX_PATH, L"%ls\\tdfmm_manager.txt", p) || !exists(c)) return 0;
+  up(p);                                   /* ...\content\1839950 */
+  f = wcsrchr(p, L'\\');
+  if (!f || wcscmp(f + 1, L"1839950")) return 0;
+  up(p), up(p), up(p);                     /* <lib>\steamapps\workshop\content -> <lib> */
+  wchar_t game[MAX_PATH];
+  if (wfmt(game, MAX_PATH, L"%ls\\steamapps\\common\\" GAME_DIRNAME, p) && is_game(game)) wcscpy(g_game, game);
+  wcscpy(g_folder, id), wcscpy(g_src, g_here), g_workshop = 1;
+  return 1;
+}
+/* the separate download: the Workshop item beside the game (Steam keeps an app's Workshop items in its library) */
+static int find_workshop_item(void) {
+  if (!g_game[0]) return 0;
+  wchar_t lib[MAX_PATH], pat[MAX_PATH];
+  wcscpy(lib, g_game), up(lib), up(lib), up(lib);   /* <lib>\steamapps\common\<game> -> <lib> */
+  if (!wfmt(pat, MAX_PATH, L"%ls\\steamapps\\workshop\\content\\1839950\\*", lib)) return 0;
+  WIN32_FIND_DATAW fd;
+  HANDLE h = FindFirstFileW(pat, &fd);
+  if (h == INVALID_HANDLE_VALUE) return 0;
+  int found = 0;
+  do {
+    if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == L'.') continue;
+    wchar_t m[MAX_PATH], src[MAX_PATH];
+    if (wfmt(m, MAX_PATH, L"%ls\\steamapps\\workshop\\content\\1839950\\%ls\\tdfmm_manager.txt", lib, fd.cFileName) && exists(m) &&
+        wfmt(src, MAX_PATH, L"%ls\\steamapps\\workshop\\content\\1839950\\%ls\\install", lib, fd.cFileName)) {
+      wcscpy(g_folder, fd.cFileName), wcscpy(g_src, src), g_workshop = 1, found = 1;
+    }
+  } while (!found && FindNextFileW(h, &fd));
+  FindClose(h);
+  return found;
 }
 static int from_steam(void) {   /* every Steam library in libraryfolders.vdf */
   wchar_t steam[MAX_PATH], vdf[MAX_PATH];
@@ -206,11 +253,13 @@ static const char *MARKS[2] = {"TDFMM_LOADER", "TDFMM_CRASH"};
 static int elevate(const wchar_t *verb) {
   wchar_t exe[MAX_PATH], args[MAX_PATH + 32];
   GetModuleFileNameW(NULL, exe, MAX_PATH);
-  if (!wfmt(args, MAX_PATH + 32, L"/%ls \"%ls\"", verb, g_game)) return -1;
+  wchar_t args2[3 * MAX_PATH];
+  (void)args;
+  if (!wfmt(args2, 3 * MAX_PATH, L"/%ls \"%ls\" \"%ls\" %d", verb, g_game, g_src, g_workshop)) return -1;
   SHELLEXECUTEINFOW se;
   memset(&se, 0, sizeof se);
   se.cbSize = sizeof se;
-  se.fMask = SEE_MASK_NOCLOSEPROCESS, se.hwnd = g_win, se.lpVerb = L"runas", se.lpFile = exe, se.lpParameters = args, se.nShow = SW_HIDE;
+  se.fMask = SEE_MASK_NOCLOSEPROCESS, se.hwnd = g_win, se.lpVerb = L"runas", se.lpFile = exe, se.lpParameters = args2, se.nShow = SW_HIDE;
   if (!ShellExecuteExW(&se)) return -1;
   WaitForSingleObject(se.hProcess, INFINITE);
   DWORD code = 1;
@@ -218,8 +267,65 @@ static int elevate(const wchar_t *verb) {
   CloseHandle(se.hProcess);
   return (int)code;
 }
-/* the file part, as admin if need be: 0 done, 1 refused (not ours), 2 failed, 3 needs rights */
+/* a loader's version, from its TDFMM_LOADER_VERSION mark; 0 if none */
+static int loader_version(const wchar_t *p, int v[3]) {
+  char *t; DWORD n;
+  v[0] = v[1] = v[2] = 0;
+  if (!read_file(p, &t, &n)) return 0;
+  static const char key[] = "TDFMM_LOADER_VERSION ";
+  int ok = 0;
+  for (DWORD i = 0; !ok && i + sizeof key + 5 < n; i++)
+    if (t[i] == 'T' && !memcmp(t + i, key, sizeof key - 1) && t[i + sizeof key - 1] >= '0' && t[i + sizeof key - 1] <= '9')
+      ok = sscanf(t + i + sizeof key - 1, "%d.%d.%d", &v[0], &v[1], &v[2]) == 3;
+  HeapFree(GetProcessHeap(), 0, t);
+  return ok;
+}
+static int vcmp(const int a[3], const int b[3]) { for (int k = 0; k < 3; k++) if (a[k] != b[k]) return a[k] < b[k] ? -1 : 1; return 0; }
+/* a Workshop copy's file and its .sig (128 hex digits) against the key built in */
+static int signed_ok(const wchar_t *p) {
+#if TDFMM_HAVE_KEY
+  wchar_t sp[MAX_PATH];
+  char *m, *h; DWORD n, hn;
+  if (!wfmt(sp, MAX_PATH, L"%ls.sig", p) || !read_file(p, &m, &n)) return 0;
+  if (!read_file(sp, &h, &hn)) { HeapFree(GetProcessHeap(), 0, m); return 0; }
+  uint8_t sig[64];
+  int k = 0, hi = -1;
+  for (DWORD i = 0; i < hn && k <= 64; i++) {
+    int c = h[i], v = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+    if (v < 0) continue;
+    if (hi < 0) hi = v;
+    else if (k < 64) sig[k++] = (uint8_t)(hi << 4 | v), hi = -1;
+    else k = 65;
+  }
+  int ok = k == 64 && crypto_ed25519_check(sig, TDFMM_PUBKEY, (const uint8_t *)m, n) == 0;
+  HeapFree(GetProcessHeap(), 0, m), HeapFree(GetProcessHeap(), 0, h);
+  return ok;
+#else
+  (void)p;
+  return 0;
+#endif
+}
+/* the file part, as admin if need be: 0 done, 1 refused (not ours, unsigned, older), 2 failed, 3 needs rights */
 static int copy_loader(wchar_t *msg, size_t mn) {
+  if (g_workshop) {   /* the Workshop copy: signed by the maintainer's key, and not older than the loader in bin */
+    for (int i = 0; i < 2; i++) {
+      wchar_t src[MAX_PATH];
+      if (!wfmt(src, MAX_PATH, L"%ls\\%ls", g_src, FILES[i])) { wfmt(msg, mn, L"A folder path is too long."); return 2; }
+      if (!signed_ok(src)) {
+        wfmt(msg, mn, TDFMM_HAVE_KEY ? L"%ls in the Workshop copy isn't signed by the manager's key, so it wasn't installed. "
+                                       L"Let Steam verify the manager (unsubscribe and subscribe again), then try again."
+                                     : L"This setup was built without a signing key, so it can't check the Workshop copy's %ls.", FILES[i]);
+        return 1;
+      }
+    }
+    int have[3], got[3];
+    wchar_t dl[MAX_PATH], src[MAX_PATH];
+    wfmt(dl, MAX_PATH, L"%ls\\bin\\dbghelp.dll", g_game), wfmt(src, MAX_PATH, L"%ls\\dbghelp.dll", g_src);
+    if (ours(dl, "TDFMM_LOADER") == 1 && loader_version(dl, have) && (!loader_version(src, got) || vcmp(got, have) < 0)) {
+      wfmt(msg, mn, L"The loader in the game (%d.%d.%d) is newer than the Workshop copy's: left as it is.", have[0], have[1], have[2]);
+      return 1;
+    }
+  }
   for (int i = 0; i < 2; i++) {
     wchar_t dst[MAX_PATH];
     if (!wfmt(dst, MAX_PATH, L"%ls\\bin\\%ls", g_game, FILES[i])) { wfmt(msg, mn, L"The game's folder path is too long."); return 2; }
@@ -230,7 +336,7 @@ static int copy_loader(wchar_t *msg, size_t mn) {
   }
   for (int i = 0; i < 2; i++) {
     wchar_t src[MAX_PATH], dst[MAX_PATH];
-    if (!wfmt(src, MAX_PATH, L"%ls\\%ls", g_here, FILES[i]) || !wfmt(dst, MAX_PATH, L"%ls\\bin\\%ls", g_game, FILES[i])) {
+    if (!wfmt(src, MAX_PATH, L"%ls\\%ls", g_src, FILES[i]) || !wfmt(dst, MAX_PATH, L"%ls\\bin\\%ls", g_game, FILES[i])) {
       wfmt(msg, mn, L"A folder path is too long.");
       return 2;
     }
@@ -261,6 +367,13 @@ static int remove_loader(wchar_t *msg, size_t mn) {
 /* the manager's folder isn't directly in the game's mods folder: say where it is and where it belongs */
 static void say_misplaced(void) {
   wchar_t msg[1400], at[MAX_PATH];
+  if (!wcsstr(g_here, L"\\mods\\")) {   /* not in a mods folder at all: the separate download, no Workshop item found */
+    MessageBoxW(g_win, L"The mod manager wasn't found.\n\nOn Steam: subscribe to the TDFD Extended Mod Manager on the Steam Workshop and start "
+                       L"the game once, so Steam downloads it; then run this setup again.\n\nWithout the Workshop: extract the GitHub "
+                       L"release's tdfmm_manager zip into the game's mods folder and run the setup in its install folder.",
+                L"TDFD Extended Mod Manager: not installed", MB_ICONWARNING);
+    return;
+  }
   wcscpy(at, g_here), up(at);   /* the manager's folder: this program is in its install folder */
   wfmt(msg, 1400,
        L"This copy of the manager isn't directly in the game's mods folder, so the game can't see it.\n\n"
@@ -318,7 +431,8 @@ static void do_uninstall(void) {
   if (r == 3) r = elevate(L"uninstall") == 0 ? 0 : 2, wcscpy(msg, L"Removing files from the game's bin folder needs administrator rights, and it didn't go through.");
   if (r) { MessageBoxW(g_win, msg, L"TDFD Extended Mod Manager: not removed", MB_ICONWARNING); return; }
   set_manager(0, extra, 256);
-  wfmt(msg, 1024, L"Removed. You can now delete the manager's folder (mods\\%ls) if you like.%ls%ls", g_folder, extra[0] ? L"\n\n" : L"", extra);
+  if (g_workshop) wfmt(msg, 1024, L"Removed. You can also unsubscribe from the manager on the Steam Workshop, and delete mods\\tdfmm_merged.%ls%ls", extra[0] ? L"\n\n" : L"", extra);
+  else wfmt(msg, 1024, L"Removed. You can now delete the manager's folder (mods\\%ls) if you like.%ls%ls", g_folder, extra[0] ? L"\n\n" : L"", extra);
   MessageBoxW(g_win, msg, L"TDFD Extended Mod Manager", MB_ICONINFORMATION);
 }
 
@@ -444,12 +558,14 @@ static void refresh(void) {
   wchar_t s[1024], dl[MAX_PATH], src[MAX_PATH];
   if (!g_game[0]) { SetWindowTextW(g_text, L"The game wasn't found. Use \"Choose game folder\"."); return; }
   wfmt(dl, MAX_PATH, L"%ls\\bin\\dbghelp.dll", g_game);
-  wfmt(src, MAX_PATH, L"%ls\\dbghelp.dll", g_here);
+  wfmt(src, MAX_PATH, L"%ls\\dbghelp.dll", g_src[0] ? g_src : g_here);
   int o = ours(dl, "TDFMM_LOADER");
   const wchar_t *state = o == -1 ? L"not installed" : o == 0 ? L"blocked: bin\\dbghelp.dll belongs to something else" :
                          same_file(dl, src) ? L"installed, up to date" : L"installed, an update is available";
-  wfmt(s, 1024, L"Game: %ls\r\nMod manager: %ls%ls", g_game, state,
-       g_placed ? L"" : L"\r\nThis copy isn't directly in the game's mods folder: Install says where to move it.");
+  wfmt(s, 1024, L"Game: %ls\r\nMod manager: %ls%ls%ls", g_game, state,
+       g_workshop ? L" (Steam Workshop item " : L"", g_workshop ? g_folder : L"");
+  if (g_workshop) wcscat(s, L")");
+  if (!g_placed) wcscat(s, L"\r\nThis copy isn't directly in the game's mods folder, and no Workshop copy was found: Install says what to do.");
   SetWindowTextW(g_text, s);
 }
 static LRESULT CALLBACK wndproc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
@@ -484,6 +600,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
   if (argc >= 3 && (!wcscmp(argv[1], L"/install") || !wcscmp(argv[1], L"/uninstall"))) {
     wcsncpy(g_game, argv[2], MAX_PATH - 1);
+    wcscpy(g_src, g_here);
+    if (argc >= 5) wcsncpy(g_src, argv[3], MAX_PATH - 1), g_workshop = !wcscmp(argv[4], L"1");   /* checked again here */
     wchar_t msg[512];
     return !wcscmp(argv[1], L"/install") ? copy_loader(msg, 512) : remove_loader(msg, 512);
   }
@@ -491,8 +609,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
   CoInitialize(NULL);
   InitCommonControls();   /* current-style buttons (the manifest asks for Common Controls 6) */
   { HDC dc = GetDC(NULL); if (dc) { g_dpi = GetDeviceCaps(dc, LOGPIXELSX); ReleaseDC(NULL, dc); } if (g_dpi < 96) g_dpi = 96; }
-  g_placed = from_here();
-  if (!g_placed && !from_steam()) from_gog();
+  g_placed = from_here() || from_workshop_here();
+  if (!g_game[0] && !from_steam()) from_gog();
+  if (!g_placed) g_placed = find_workshop_item();   /* the separate download */
   if (!g_folder[0]) wcscpy(g_folder, L"tdfmm_manager");
   WNDCLASSW wc = {0};
   wc.lpfnWndProc = wndproc, wc.hInstance = inst, wc.lpszClassName = L"tdfmm_setup", wc.hCursor = LoadCursor(NULL, IDC_ARROW);
