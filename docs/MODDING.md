@@ -119,7 +119,7 @@ file doesn't have, then edit it by hand. Vehicle weapons aren't suggested yet.
   mod code runs aren't sent to the game's developers.
 - DLLs with a DefianceLoader manifest (`<name>.plugin.json`) are left to DefianceLoader.
 
-### A settings page (manager 0.3.1)
+### A settings page (manager 0.4.0)
 
 If your DLL has settings, it can give them a page in the game's settings window: **Settings → MODS** lists every mod
 that registered one in a drop-down, and shows the picked mod's page. The manager only gives you the place: your DLL

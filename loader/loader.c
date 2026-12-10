@@ -18,7 +18,7 @@
 #include "../engine/src/tdfd_ids.h"
 #include PROXY_NAMES_H
 
-#define LOADER_VER "0.3.1"
+#define LOADER_VER "0.4.0"
 #define LOADER_VERSION L"" LOADER_VER
 #define PROXY_WNAME L"dbghelp"
 #define TITLE L"TDFD Extended Mod Manager"

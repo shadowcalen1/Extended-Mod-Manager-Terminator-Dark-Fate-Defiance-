@@ -46,7 +46,7 @@ struct tdfmm_host {
 #define TDFMM_HOST_SIZE_V2 (offsetof(tdfmm_host, on_mount) + sizeof(void *))
 typedef int (*tdfmm_plugin_load_fn)(const tdfmm_host *host);
 
-/* ---- mod settings (core 0.3.1 and later, 📄5.3o): a page in the game's settings window, MODS tab, that your DLL
+/* ---- mod settings (core 0.4.0 and later, 📄5.3o): a page in the game's settings window, MODS tab, that your DLL
    draws and runs itself. The manager lists your page in the tab's drop-down and hands you an empty page widget; what
    goes on it, and what your settings do and where you keep them, is up to you.
    The core exports two functions; find them from tdfmm_plugin_load (the core is loaded before other plugins):

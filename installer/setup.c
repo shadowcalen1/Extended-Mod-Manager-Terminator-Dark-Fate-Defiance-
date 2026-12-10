@@ -32,7 +32,7 @@
 #include "monocypher/monocypher-ed25519.h"
 #include "build/pubkey.h"   /* TDFMM_HAVE_KEY, TDFMM_PUBKEY[32]: from signing_public_key.txt (build.sh) */
 
-#define SETUP_VERSION L"0.3.1"
+#define SETUP_VERSION L"0.4.0"
 #define GAME_DIRNAME L"Terminator Dark Fate - Defiance"
 #define USER_SUBDIR L"My Games\\Terminator Dark Fate"
 __attribute__((used)) static const char MARKER[] = "TDFMM_SETUP installer (mod manager, doc 5.3k)";

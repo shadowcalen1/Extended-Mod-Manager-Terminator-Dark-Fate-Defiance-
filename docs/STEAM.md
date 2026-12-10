@@ -4,7 +4,7 @@ The GitHub release and a Steam Workshop release are built from the same source. 
 nothing about the Workshop release belongs only to the current maintainer except the few things listed under
 "Personal". Anyone can publish their own Workshop version from this repository.
 
-**Status:** manager 0.3.1. Published once as a private test item; that test found two faults, both fixed in 0.3.1
+**Status:** manager 0.4.0. Published once as a private test item; that test found two faults, both fixed in 0.4.0
 (with a local copy and the Workshop copy both enabled, the loader used the local one and refused the other; with the
 local one disabled, it stayed dormant). The full Workshop flow (setup from the item, merged files in
 `tdfmm_merged`) is still to be tested.
