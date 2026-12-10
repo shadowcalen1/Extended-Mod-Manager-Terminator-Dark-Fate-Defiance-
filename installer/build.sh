@@ -8,7 +8,7 @@ mkdir -p build
 # without it the setup can't install from the Workshop (the GitHub release doesn't need it)
 python3 - <<'PY'
 import re
-try: k = re.sub(r'\s', '', open('signing_public_key.txt').read().split('#')[0])
+try: k = re.sub(r'\s', '', re.sub(r'#[^\n]*', '', open('signing_public_key.txt').read()))
 except FileNotFoundError: k = ''
 ok = bool(re.fullmatch(r'[0-9a-fA-F]{64}', k))
 with open('build/pubkey.h', 'w', newline='\n') as f:

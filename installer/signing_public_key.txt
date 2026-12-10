@@ -1,0 +1,2 @@
+# The public half of the maintainer's signing key for Workshop loader updates (docs/STEAM.md); a fork puts its own here.
+7266d431360bbff51b8b0b82ff8bc80cd3accce3122ddba3418e5c24f70545f9

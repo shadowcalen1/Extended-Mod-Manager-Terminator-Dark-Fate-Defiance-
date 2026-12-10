@@ -6,6 +6,9 @@
      tdfmm_sign sign <secret key file> <file>...             writes <file>.sig (128 hex digits) for each file
      tdfmm_sign verify <public key file> <file>...           checks <file>.sig; exit 0 only if all are good
 
+   Double-clicked on Windows (no arguments): makes the key pair in Documents\TDFMM signing key\ (never over an
+   existing one) and shows the public key. Files dropped on it: signed with that key (a .sig beside each).
+
    Builds for Windows (with zig, beside the setup) and for Linux or macOS with any C compiler. */
 #include <stdint.h>
 #include <stdio.h>
@@ -46,13 +49,14 @@ static int write_hex(const char *p, const uint8_t *b, size_t n) {
   fputc('\n', f);
   return fclose(f) == 0;
 }
-static int read_hex(const char *p, uint8_t *b, size_t n) {   /* exactly n bytes of hex, whitespace ignored */
+static int read_hex(const char *p, uint8_t *b, size_t n) {   /* exactly n bytes of hex; whitespace and # comments ignored */
   size_t l;
   unsigned char *t = read_file(p, &l);
   if (!t) return 0;
   size_t k = 0;
   int hi = -1;
   for (size_t i = 0; i < l; i++) {
+    if (t[i] == '#') { while (i < l && t[i] != '\n') i++; continue; }   /* a comment line (signing_public_key.txt) */
     int c = t[i], v = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
     if (v < 0) { if (c == ' ' || c == '\n' || c == '\r' || c == '\t') continue; free(t); return 0; }
     if (hi < 0) hi = v;
@@ -62,7 +66,79 @@ static int read_hex(const char *p, uint8_t *b, size_t n) {   /* exactly n bytes 
   return k == n && hi < 0;
 }
 
+#ifdef _WIN32
+/* double-clicked (no arguments): make the key pair in Documents\TDFMM signing key\, show the public key, wait */
+static int keygen_here(void) {
+  char dir[MAX_PATH], sk_p[MAX_PATH], pk_p[MAX_PATH];
+  const char *home = getenv("USERPROFILE");
+  if (!home) { printf("No user folder found.\n"); return 1; }
+  snprintf(dir, sizeof dir, "%s\\Documents\\TDFMM signing key", home);
+  snprintf(sk_p, sizeof sk_p, "%s\\secret_key.txt", dir);
+  snprintf(pk_p, sizeof pk_p, "%s\\public_key.txt", dir);
+  CreateDirectoryA(dir, NULL);
+  FILE *f = fopen(sk_p, "rb");
+  if (f) {
+    fclose(f);
+    printf("A key already exists in\n  %s\nIt was left as it is (a new key would make every player run a new setup).\n", dir);
+  } else {
+    uint8_t seed[32], sk[64], pk[32];
+    if (!random_bytes(seed, 32)) { printf("No random source.\n"); return 1; }
+    crypto_ed25519_key_pair(sk, pk, seed);
+    if (!write_hex(sk_p, sk, 32) || !write_hex(pk_p, pk, 32)) { printf("Can't write the key files in %s\n", dir); return 1; }
+    crypto_wipe(sk, 64);
+    printf("New signing key made in\n  %s\n\nsecret_key.txt: keep it private and backed up; never put it in the repository.\n", dir);
+  }
+  char pk_hex[80] = "";
+  f = fopen(pk_p, "rb");
+  if (f) { if (!fgets(pk_hex, sizeof pk_hex, f)) pk_hex[0] = 0; fclose(f); }
+  printf("\nYour public key (safe to share; it goes into installer\\signing_public_key.txt):\n\n  %s\n", pk_hex);
+  printf("Press Enter to close.");
+  getchar();
+  return 0;
+}
+#endif
+
+#ifdef _WIN32
+/* files dropped on the program: sign each with the key in Documents\TDFMM signing key\, check, wait */
+static int sign_dropped(int argc, char **argv) {
+  char sk_p[MAX_PATH], pk_p[MAX_PATH];
+  const char *home = getenv("USERPROFILE");
+  snprintf(sk_p, sizeof sk_p, "%s\\Documents\\TDFMM signing key\\secret_key.txt", home ? home : "");
+  snprintf(pk_p, sizeof pk_p, "%s\\Documents\\TDFMM signing key\\public_key.txt", home ? home : "");
+  uint8_t seed[32], sk[64], pk[32], want[32];
+  int bad = 0;
+  if (!read_hex(sk_p, seed, 32) || !read_hex(pk_p, want, 32)) {
+    printf("No signing key in Documents\\TDFMM signing key\\ (double-click this program once to make one).\n");
+    bad = 1;
+  } else {
+    crypto_ed25519_key_pair(sk, pk, seed);
+    if (memcmp(pk, want, 32)) { printf("secret_key.txt and public_key.txt there don't belong together: nothing signed.\n"); bad = 1; }
+    for (int i = 1; !bad && i < argc; i++) {
+      size_t n;
+      unsigned char *m = read_file(argv[i], &n);
+      if (!m) { printf("can't read %s\n", argv[i]); bad = 1; break; }
+      uint8_t sig[64];
+      crypto_ed25519_sign(sig, sk, m, n);
+      int ok = crypto_ed25519_check(sig, pk, m, n) == 0;
+      free(m);
+      char out[4096];
+      snprintf(out, sizeof out, "%s.sig", argv[i]);
+      if (!ok || !write_hex(out, sig, 64)) { printf("couldn't sign %s\n", argv[i]); bad = 1; break; }
+      printf("signed: %s\n", out);
+    }
+    crypto_wipe(sk, 64);
+  }
+  printf("\nPress Enter to close.");
+  getchar();
+  return bad;
+}
+#endif
+
 int main(int argc, char **argv) {
+#ifdef _WIN32
+  if (argc == 1) return keygen_here();
+  if (strcmp(argv[1], "keygen") && strcmp(argv[1], "sign") && strcmp(argv[1], "verify")) return sign_dropped(argc, argv);
+#endif
   if (argc == 4 && !strcmp(argv[1], "keygen")) {
     uint8_t seed[32], sk[64], pk[32];
     if (!random_bytes(seed, 32)) { fprintf(stderr, "no random source\n"); return 1; }

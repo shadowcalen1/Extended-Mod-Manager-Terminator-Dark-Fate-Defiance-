@@ -21,10 +21,12 @@
    gh release create v<version> --prerelease --title "<version>" --notes-file notes.md \
      ../tdfmm_release_<version>/tdfmm_manager-<version>.zip \
      ../tdfmm_release_<version>/tdfmm_for_mod_authors-<version>.zip \
+     ../tdfmm_release_<version>/tdfmm_setup-<version>.zip \
      ../tdfmm_release_<version>/SHA256SUMS.txt
    ```
 
-   (Or on github.com: Releases → Draft a new release, pick the tag, attach the three files.) Drop `--prerelease`
+   (Or on github.com: Releases → Draft a new release, pick the tag, attach the four files; `tdfmm_setup-<version>.zip` is for players of the Steam Workshop
+   release, docs/STEAM.md.) Drop `--prerelease`
    for a stable release. GitHub adds the "Source code" zips itself.
 
 ## Release notes

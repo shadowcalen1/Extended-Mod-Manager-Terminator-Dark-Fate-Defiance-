@@ -1,0 +1,19 @@
+TDFD Extended Mod Manager lets your mods work together. Instead of one mod's files replacing another's, it merges their tables, scripts and text, and it loads mod plugins (DLLs).
+
+INSTALL (once)
+1. Subscribe here, start the game once so Steam downloads the manager, then quit the game.
+2. Download tdfmm_setup from the newest release at the top of this page: https://github.com/shadowcalen1/Extended-Mod-Manager-Terminator-Dark-Fate-Defiance-/releases
+3. Run tdfmm_setup.exe and choose Install / update. It finds the game and this Workshop item and puts a small loader into the game's bin folder (Windows may ask for permission if the game is under Program Files).
+4. Start the game and approve the manager when it asks. The manager sits at the top of the MODS list, enabled.
+
+USE
+- Set each mod's load type with the drop-down under ENABLE/DISABLE: Merge, Add only, Add new content or Replace. ADVANCED sets it per part of a mod and per game mode.
+- The merged files go into a mod called tdfmm_merged, kept at the top of the list. They are rebuilt when your mods or settings change.
+- Mods with their own settings can add a page under Settings > MODS.
+
+UPDATES: Steam keeps the manager up to date. If the game says a newer loader is available, run the setup again.
+UNINSTALL: run the setup, choose Uninstall, then unsubscribe.
+
+FOR MOD AUTHORS: mods made only of data files work as they are; you can set a default load type for your mod. Mods with a DLL need a small notice kit, and can add a settings page. How to make your mod compatible: https://github.com/shadowcalen1/Extended-Mod-Manager-Terminator-Dark-Fate-Defiance-/blob/main/docs/MODDING.md
+
+Guide, source code and help: https://github.com/shadowcalen1/Extended-Mod-Manager-Terminator-Dark-Fate-Defiance-

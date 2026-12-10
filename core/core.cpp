@@ -19,7 +19,7 @@ int ui_settings_on(void);
 
 using namespace tdfmm;
 
-static const char *CORE_VERSION = "0.3.1-dev6";
+static const char *CORE_VERSION = "0.3.1";
 static bool g_ui;  // the drop-downs are on (ui_start): their layouts go into the composite
 static const tdfmm_host *H;
 

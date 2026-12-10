@@ -255,13 +255,20 @@ static int refused_before(const wchar_t *p) {
 /* the manager's own entry in the mods list (user, 29 Nov): a mod folder holding tdfmm_manager.txt. Not in the list,
    or disabled there: the loader stays dormant (no plugins; crash reports go to the developers as usual). */
 static wchar_t g_manager_folder[MAX_PATH];
+static int is_manager(const wchar_t *dir) {
+  wchar_t marker[MAX_PATH];
+  join(marker, dir, L"tdfmm_manager.txt");
+  return exists(marker);
+}
+/* several copies (a local one and the Workshop one, 10 Dec): the first enabled one is the manager; with none enabled,
+   the first one found, dormant */
 static void find_manager(void) {
   g_manager_state = 0; g_manager_folder[0] = 0;
   for (int i = 0; i < g_nall; i++) {
-    wchar_t dir[MAX_PATH], marker[MAX_PATH];
-    if (!mod_dir(g_all[i], dir)) continue;
-    join(marker, dir, L"tdfmm_manager.txt");
-    if (exists(marker)) { wcscpy(g_manager_folder, g_all[i]); g_manager_state = g_all_on[i] ? 2 : 1; return; }
+    wchar_t dir[MAX_PATH];
+    if (!mod_dir(g_all[i], dir) || !is_manager(dir)) continue;
+    if (g_all_on[i]) { wcscpy(g_manager_folder, g_all[i]); g_manager_state = 2; return; }
+    if (!g_manager_state) wcscpy(g_manager_folder, g_all[i]), g_manager_state = 1;
   }
 }
 /* a newer loader in the manager's install\ folder (a Workshop update, or a new zip extracted without running the
@@ -451,6 +458,10 @@ static void load_plugins_locked(const wchar_t *from) {
       wchar_t dir[MAX_PATH], pat[MAX_PATH];
       if (!wcscmp(g_folders[i], g_manager_folder)) continue;
       if (!mod_dir(g_folders[i], dir)) { if (first) lg(L"mod %ls: folder not found", g_folders[i]); continue; }
+      if (is_manager(dir)) {   /* another copy of the manager, also enabled: its core isn't a plugin */
+        if (first) lg(L"mod %ls: another copy of the mod manager, also enabled: not loaded (keep one copy enabled)", g_folders[i]);
+        continue;
+      }
       if (!wfmt(pat, MAX_PATH, L"%ls\\bin\\*.dll", dir)) { if (first) lg(L"mod %ls: path too long, skipped", g_folders[i]); continue; }
       WIN32_FIND_DATAW fd; HANDLE fh = FindFirstFileW(pat, &fd);
       if (fh == INVALID_HANDLE_VALUE) continue;

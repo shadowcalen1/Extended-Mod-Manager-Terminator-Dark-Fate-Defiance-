@@ -6,12 +6,13 @@
   <out>/for_mod_authors/                    MODDING.md, tdfmm.h, notice_kit/
   <out>/tdfmm_manager-<version>.zip         the two folders zipped, each with its folder at the top, so extracting
   <out>/tdfmm_for_mod_authors-<version>.zip the first one into mods puts everything in place
+  <out>/tdfmm_setup-<version>.zip           the setup alone, for players of the Steam Workshop release
   <out>/SHA256SUMS.txt                      checksums of the zips and of every file in them
 
-Upload the two zips and SHA256SUMS.txt to the GitHub release (docs/RELEASING.md). Nothing is overwritten: <out>
+Upload the three zips and SHA256SUMS.txt to the GitHub release (docs/RELEASING.md). Nothing is overwritten: <out>
 must not exist.
 
-make_release.py --workshop <repo> <out folder> <version> --key <secret key file>: the Steam Workshop release
+make_release.py --workshop <repo> <out folder> <version> [--key <secret key file>]: the Steam Workshop release
 (docs/STEAM.md) instead:
   <out>/tdfmm_manager/                      the Workshop item's folder (publish it with the game's mod_publisher.exe):
       the same files, plus install/dbghelp.dll.sig and install/tdfmm_crash.exe.sig, signed with your key
@@ -28,7 +29,6 @@ if workshop:
     args.remove('--workshop')
     if '--key' in args:
         i = args.index('--key'); key = args[i + 1]; del args[i:i + 2]
-    if not key: sys.exit('--workshop needs --key <your secret key file>')
 if len(args) != 3: sys.exit(__doc__)
 repo, out, version = args
 J = os.path.join
@@ -62,6 +62,9 @@ for root, _, fs in os.walk(J(repo, 'notice', 'basis')):
         files['for_mod_authors/notice_kit/' + rel] = J(root, f)
 if workshop:   # the item: the manager's folder only (the setup goes alone); the authors' kit stays on GitHub
     files = {d: s for d, s in files.items() if d.startswith('tdfmm_manager/')}
+    # the publisher wants the preview image inside the item's folder
+    files['tdfmm_manager/preview.png'] = J(repo, 'manager_mod', 'workshop_preview.png')
+    if not os.path.isfile(J(repo, 'manager_mod', 'workshop_description.txt')): sys.exit('missing manager_mod/workshop_description.txt')
 missing = [d for d, s in files.items() if not os.path.isfile(s)]
 if missing: sys.exit('missing (run build_all.sh first?): ' + ', '.join(missing))
 if os.path.exists(out): sys.exit(out + ' exists: remove it first (nothing is overwritten)')
@@ -76,13 +79,23 @@ if workshop:
     import subprocess
     tool = J(repo, 'installer', 'build', 'tdfmm_sign' + ('.exe' if os.name == 'nt' else ''))
     pub = J(repo, 'installer', 'signing_public_key.txt')
-    if not os.path.isfile(tool): sys.exit('missing %s (run installer/build.sh)' % tool)
     if not os.path.isfile(pub): sys.exit('no installer/signing_public_key.txt: the setup has no key to check signatures with')
+    # the item's mod.json: the Workshop description (install steps, the setup's download page) instead of the in-game one
+    import json
+    mj = json.load(open(J(out, 'tdfmm_manager', 'mod.json'), encoding='utf-8'))
+    mj['description'] = open(J(repo, 'manager_mod', 'workshop_description.txt'), encoding='utf-8').read().strip()
+    with open(J(out, 'tdfmm_manager', 'mod.json'), 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(mj, f, indent=4, ensure_ascii=False)
+        f.write('\n')
     signed = [J(out, 'tdfmm_manager', 'install', f) for f in ('dbghelp.dll', 'tdfmm_crash.exe')]
-    subprocess.run([tool, 'sign', key] + signed, check=True)
-    if subprocess.run([tool, 'verify', pub] + signed).returncode:
-        sys.exit('the key does not match installer/signing_public_key.txt: the setup would refuse these files')
-    for f in signed: files['tdfmm_manager/install/' + os.path.basename(f) + '.sig'] = f + '.sig'
+    if key:
+        if not os.path.isfile(tool): sys.exit('missing %s (run installer/build.sh)' % tool)
+        subprocess.run([tool, 'sign', key] + signed, check=True)
+        if subprocess.run([tool, 'verify', pub] + signed).returncode:
+            sys.exit('the key does not match installer/signing_public_key.txt: the setup would refuse these files')
+        for f in signed: files['tdfmm_manager/install/' + os.path.basename(f) + '.sig'] = f + '.sig'
+    else:
+        print('NOT SIGNED: drop tdfmm_manager/install/dbghelp.dll and tdfmm_crash.exe on tdfmm_sign.exe before publishing')
     setup_zip = 'tdfmm_setup-%s.zip' % version
     with zipfile.ZipFile(J(out, setup_zip), 'w', zipfile.ZIP_DEFLATED) as z:
         zi = zipfile.ZipInfo('tdfmm_setup.exe', (2026, 1, 1, 0, 0, 0))
@@ -97,6 +110,14 @@ if workshop:
     sys.exit(0)
 
 zips = {'tdfmm_manager': 'tdfmm_manager-%s.zip' % version, 'for_mod_authors': 'tdfmm_for_mod_authors-%s.zip' % version}
+# the setup alone, for players of the Workshop release (docs/STEAM.md)
+setup_zip = 'tdfmm_setup-%s.zip' % version
+with zipfile.ZipFile(J(out, setup_zip), 'w', zipfile.ZIP_DEFLATED) as z:
+    zi = zipfile.ZipInfo('tdfmm_setup.exe', (2026, 1, 1, 0, 0, 0))
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    zi.external_attr = 0o755 << 16
+    z.writestr(zi, open(J(out, 'tdfmm_manager', 'install', 'tdfmm_setup.exe'), 'rb').read())
+sums.append((sha(J(out, setup_zip)), setup_zip))
 for top, name in zips.items():
     # fixed dates and order, so the same files always give the same zip
     with zipfile.ZipFile(J(out, name), 'w', zipfile.ZIP_DEFLATED) as z:
